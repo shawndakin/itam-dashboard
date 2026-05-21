@@ -79,13 +79,14 @@
                 <thead>
                     <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
                         <th class="p-4 border-b border-slate-700">Device Name</th>
+                        <th class="p-4 border-b border-slate-700">Assigned Custodian</th>
                         <th class="p-4 border-b border-slate-700">Device Type</th>
                         <th class="p-4 border-b border-slate-700">Identifiers</th>
                         <th class="p-4 border-b border-slate-700">IP Address</th>
                     </tr>
                 </thead>
                 <tbody id="live-table-body" class="divide-y divide-slate-700/40">
-                    <tr><td colspan="4" class="p-8 text-center text-slate-500 animate-pulse">Streaming data...</td></tr>
+                    <tr><td colspan="5" class="p-8 text-center text-slate-500 animate-pulse">Streaming data...</td></tr>
                 </tbody>
             </table>
         </div>
@@ -148,13 +149,18 @@
                     tbody.innerHTML = ''; 
                     
                     if (payload.data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="4" class="p-8 text-center text-slate-500 font-medium">No assets found for the selected filter.</td></tr>`;
+                        // Notice the colspan changed to 5 here too
+                        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500 font-medium">No assets found for the selected filter.</td></tr>`;
                     } else {
-                        // Dynamically render the 4-column layout
+                        // Render rows with the new Assigned Custodian field
                         payload.data.forEach(item => {
+                            // Extract email username if it's an email address for a cleaner look
+                            let custodian = item.asset_custodian || 'Unassigned';
+                            
                             tbody.innerHTML += `
                                 <tr class="hover:bg-slate-800/30 transition-colors">
-                                    <td class="p-4 font-semibold text-slate-100">${item.descriptive_name}</td>
+                                    <td class="p-4 font-semibold text-slate-100">${item.descriptive_name || item.model || 'Unknown Device'}</td>
+                                    <td class="p-4 text-emerald-400 text-sm font-medium">${custodian}</td>
                                     <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
                                     <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">S/N:</span> ${item.serial_number || 'N/A'}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
                                     <td class="p-4 font-mono text-xs text-cyan-400/90">${item.ip_address || 'N/A'}</td>
