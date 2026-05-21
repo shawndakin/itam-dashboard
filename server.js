@@ -13,14 +13,10 @@ if (!MONGO_URI) {
     process.exit(1);
 }
 
-// 1. MIDDLEWARE PIPELINE
 app.use(cors());
 app.use(express.json());
-
-// SECURE STATIC ROUTING: Serve files only from the 'public' directory
 app.use(express.static(path.join(__dirname, 'public')));
 
-// 2. DATABASE SETUP
 const mongoClient = new MongoClient(MONGO_URI);
 let db;
 
@@ -30,9 +26,7 @@ async function startServer() {
         db = mongoClient.db();
         console.log("🔌 Successfully connected to cloud MongoDB Atlas Instance.");
 
-        // 3. API ENDPOINTS
-
-        // API A: Top Level Metrics (Dashboard Summary)
+        // API A: Top Level Metrics
         app.get('/api/v1/dashboard/summary', async (req, res) => {
             try {
                 const usersColl = db.collection('users');
@@ -55,31 +49,52 @@ async function startServer() {
             }
         });
 
-        // API B: Live Asset Stream (Now supports 'asset_type' filtering)
+        // API B: Live Asset Stream (Upgraded with Pagination & Dynamic Limits)
         app.get('/api/v1/assets', async (req, res) => {
             try {
                 const assetsColl = db.collection('assets');
-                const limit = parseInt(req.query.limit, 10) || 15;
+                
+                // 1. Parse Pagination Parameters
+                const page = parseInt(req.query.page, 10) || 1;
+                // If 'All' is passed, set limit to 0 (MongoDB's code for "no limit")
+                const limit = req.query.limit === 'All' ? 0 : (parseInt(req.query.limit, 10) || 15);
                 const filterType = req.query.asset_type;
                 
-                // Build the database query dynamically based on the frontend dropdown
+                // 2. Build Query
                 let query = {};
                 if (filterType && filterType !== 'All') {
                     query.asset_type = filterType;
                 }
 
-                const results = await assetsColl.find(query)
-                                                .sort({ last_network_sync: -1 })
-                                                .limit(limit)
-                                                .toArray();
+                // 3. Count total matching documents for frontend math
+                const totalCount = await assetsColl.countDocuments(query);
                 
-                res.json({ success: true, data: results });
+                // 4. Calculate records to skip
+                const skip = limit === 0 ? 0 : (page - 1) * limit;
+
+                // 5. Execute paginated query
+                let cursor = assetsColl.find(query).sort({ last_network_sync: -1 });
+                if (skip > 0) cursor = cursor.skip(skip);
+                if (limit > 0) cursor = cursor.limit(limit);
+
+                const results = await cursor.toArray();
+                
+                // 6. Return payload with pagination metadata
+                res.json({ 
+                    success: true, 
+                    data: results,
+                    pagination: {
+                        total: totalCount,
+                        page: page,
+                        limit: limit === 0 ? totalCount : limit,
+                        totalPages: limit === 0 ? 1 : Math.ceil(totalCount / limit)
+                    }
+                });
             } catch (err) {
                 res.status(500).json({ success: false, error: err.message });
             }
         });
 
-        // FRONTEND ROUTE: Explicitly target the index.html inside the 'public' folder
         app.get('/', (req, res) => {
             res.sendFile(path.join(__dirname, 'public', 'index.html'));
         });

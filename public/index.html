@@ -42,20 +42,33 @@
         <div class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-3 sm:space-y-0">
             <h2 class="text-lg font-bold text-white">Live Global Inventory Stream</h2>
             
-            <div class="flex items-center space-x-3">
-                <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold tracking-wider">Filter:</label>
-                <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all cursor-pointer" onchange="runRefresh()">
-                    <option value="All">All Hardware</option>
-                    <option value="Chromebook">Chromebooks</option>
-                    <option value="Apple Device">Apple Devices</option>
-                    <option value="Verkada Camera">Security Cameras</option>
-                    <option value="Access Point">Access Points</option>
-                    <option value="Network Switch">Network Switches</option>
-                    <option value="Network Device">Other Network Devices</option>
-                    <option value="VoIP Phone">VoIP Phones</option>
-                    <option value="Conference Phone">Conference Phones</option>
-                </select>
-                <span class="text-xs bg-slate-700 text-slate-300 px-3 py-1.5 rounded-md font-mono hidden md:inline-block">Latest 15 Records</span>
+            <div class="flex items-center space-x-4">
+                <div class="flex items-center space-x-2">
+                    <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
+                    <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all cursor-pointer" onchange="resetPaginationAndRefresh()">
+                        <option value="All">All Hardware</option>
+                        <option value="Chromebook">Chromebooks</option>
+                        <option value="Apple Device">Apple Devices</option>
+                        <option value="Verkada Camera">Security Cameras</option>
+                        <option value="Access Point">Access Points</option>
+                        <option value="Network Switch">Network Switches</option>
+                        <option value="Network Device">Other Network Devices</option>
+                        <option value="VoIP Phone">VoIP Phones</option>
+                        <option value="Conference Phone">Conference Phones</option>
+                    </select>
+                </div>
+
+                <div class="flex items-center space-x-2">
+                    <label for="limit-filter" class="text-xs text-slate-400 uppercase font-semibold">Rows:</label>
+                    <select id="limit-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all cursor-pointer" onchange="resetPaginationAndRefresh()">
+                        <option value="10">10</option>
+                        <option value="15" selected>15</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                        <option value="All">All</option>
+                    </select>
+                </div>
             </div>
         </div>
         
@@ -75,12 +88,39 @@
                 </tbody>
             </table>
         </div>
+
+        <div class="p-4 bg-slate-800/40 border-t border-slate-700 flex flex-col sm:flex-row justify-between items-center text-sm text-slate-400">
+            <span id="pagination-info" class="mb-3 sm:mb-0">Showing 0 to 0 of 0 entries</span>
+            <div class="flex space-x-2">
+                <button id="prev-btn" onclick="changePage(-1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium">Previous</button>
+                <button id="next-btn" onclick="changePage(1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium">Next</button>
+            </div>
+        </div>
     </div>
 
     <script>
+        // Pagination State
+        let currentPage = 1;
+        let totalPages = 1;
+
+        function resetPaginationAndRefresh() {
+            currentPage = 1;
+            runRefresh();
+        }
+
+        function changePage(direction) {
+            if (direction === -1 && currentPage > 1) {
+                currentPage--;
+                runRefresh();
+            } else if (direction === 1 && currentPage < totalPages) {
+                currentPage++;
+                runRefresh();
+            }
+        }
+
         async function runRefresh() {
             try {
-                // 1. Fetch Top-Level Metrics
+                // 1. Fetch Summary Metrics
                 const sumRes = await fetch('/api/v1/dashboard/summary');
                 const summary = await sumRes.json();
                 if (summary.success) {
@@ -90,50 +130,61 @@
                     document.getElementById('sync-clock').innerText = `Last Refreshed: ${new Date().toLocaleTimeString()}`;
                 }
 
-                // 2. Read the Dropdown Value and Fetch Filtered Assets
+                // 2. Build Query & Fetch Paginated Assets
                 const selectedType = document.getElementById('type-filter').value;
-                let fetchUrl = '/api/v1/assets?limit=15';
+                const limit = document.getElementById('limit-filter').value;
                 
+                let fetchUrl = `/api/v1/assets?page=${currentPage}&limit=${limit}`;
                 if (selectedType !== 'All') {
                     fetchUrl += `&asset_type=${encodeURIComponent(selectedType)}`;
                 }
 
                 const astRes = await fetch(fetchUrl);
-                const assets = await astRes.json();
+                const payload = await astRes.json();
                 
-                if (assets.success) {
+                if (payload.success) {
                     const tbody = document.getElementById('live-table-body');
                     tbody.innerHTML = ''; 
                     
-                    if (assets.data.length === 0) {
+                    if (payload.data.length === 0) {
                         tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500 font-medium">No assets found for the selected filter.</td></tr>`;
-                        return;
+                    } else {
+                        payload.data.forEach(item => {
+                            let badge = "bg-slate-700/40 text-slate-300";
+                            if (["Online", "Managed"].includes(item.device_status)) badge = "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                            else if (item.device_status === "Offline") badge = "bg-rose-500/10 text-rose-400 border border-rose-500/20";
+
+                            tbody.innerHTML += `
+                                <tr class="hover:bg-slate-800/30 transition-colors">
+                                    <td class="p-4 font-semibold text-slate-100">${item.descriptive_name}</td>
+                                    <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
+                                    <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">S/N:</span> ${item.serial_number || 'N/A'}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
+                                    <td class="p-4 font-mono text-xs text-cyan-400/90">${item.ip_address || 'N/A'}</td>
+                                    <td class="p-4"><span class="px-2.5 py-1 rounded-md text-xs font-bold uppercase ${badge}">${item.device_status || 'Unknown'}</span></td>
+                                </tr>`;
+                        });
                     }
 
-                    assets.data.forEach(item => {
-                        let badge = "bg-slate-700/40 text-slate-300";
-                        if (["Online", "Managed"].includes(item.device_status)) badge = "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
-                        else if (item.device_status === "Offline") badge = "bg-rose-500/10 text-rose-400 border border-rose-500/20";
+                    // 3. Update Pagination UI Math
+                    totalPages = payload.pagination.totalPages;
+                    const total = payload.pagination.total;
+                    const currentLimit = payload.pagination.limit;
+                    
+                    const startEntry = total === 0 ? 0 : ((currentPage - 1) * currentLimit) + 1;
+                    const endEntry = Math.min(currentPage * currentLimit, total);
 
-                        tbody.innerHTML += `
-                            <tr class="hover:bg-slate-800/30 transition-colors">
-                                <td class="p-4 font-semibold text-slate-100">${item.descriptive_name}</td>
-                                <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
-                                <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">S/N:</span> ${item.serial_number || 'N/A'}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
-                                <td class="p-4 font-mono text-xs text-cyan-400/90">${item.ip_address || 'N/A'}</td>
-                                <td class="p-4"><span class="px-2.5 py-1 rounded-md text-xs font-bold uppercase ${badge}">${item.device_status || 'Unknown'}</span></td>
-                            </tr>`;
-                    });
+                    document.getElementById('pagination-info').innerText = `Showing ${startEntry} to ${endEntry} of ${total.toLocaleString()} entries`;
+                    
+                    // Toggle Button States
+                    document.getElementById('prev-btn').disabled = currentPage === 1;
+                    document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
                 }
             } catch (err) { 
                 console.error("Dashboard refresh failed:", err); 
             }
         }
         
-        // Run immediately on page load
         runRefresh();
-        
-        // Auto-refresh every 30 seconds
         setInterval(runRefresh, 30000);
     </script>
 </body>
