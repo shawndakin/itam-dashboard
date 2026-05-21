@@ -152,16 +152,15 @@
                     } else {
                         payload.data.forEach(item => {
                             let custodian = item.asset_custodian || 'Unassigned';
-                            
-                            // 👉 FIX: Extract the explicit _id property from the object
                             let databaseId = item._id || 'N/A';
 
+                            // 👉 Updated: Reverted label text to S/N while keeping backend mapping to databaseId
                             tbody.innerHTML += `
                                 <tr class="hover:bg-slate-800/30 transition-colors">
                                     <td class="p-4 font-semibold text-slate-100">${item.descriptive_name || 'N/A'}</td>
                                     <td class="p-4 text-emerald-400 text-sm font-medium">${custodian}</td>
                                     <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
-                                    <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">_ID:</span> ${databaseId}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
+                                    <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">S/N:</span> ${databaseId}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
                                     <td class="p-4 font-mono text-xs text-cyan-400/90">${item.ip_address || 'N/A'}</td>
                                 </tr>`;
                         });
