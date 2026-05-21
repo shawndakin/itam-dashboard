@@ -51,22 +51,41 @@ async function startServer() {
             }
         });
 
-        // API B: Live Asset Stream (Pagination & Filters)
+        // API B: Live Asset Stream (Pagination, Type Filters, & Global Multi-Field Search)
         app.get('/api/v1/assets', async (req, res) => {
             try {
                 const assetsColl = db.collection('assets');
                 
-                // Parse Pagination & Filters
+                // Parse Pagination parameters
                 const page = parseInt(req.query.page, 10) || 1;
                 const limit = req.query.limit === 'All' ? 0 : (parseInt(req.query.limit, 10) || 15);
-                const filterType = req.query.asset_type;
                 
-                // Build Query
+                const filterType = req.query.asset_type;
+                const searchKeyword = req.query.search;
+                
+                // Initialize clean MongoDB compound query architecture
                 let query = {};
+
+                // 1. Apply asset_type dropdown filtering
                 if (filterType && filterType !== 'All') {
                     query.asset_type = filterType;
                 }
 
+                // 2. Apply dynamic Multi-Field Wildcard Text Query
+                if (searchKeyword && searchKeyword.trim() !== "") {
+                    const cleanKeyword = searchKeyword.trim();
+                    
+                    // Force MongoDB to run case-insensitive regex patterns matching any of the 5 key targets
+                    query.$or = [
+                        { descriptive_name: { $regex: cleanKeyword, $options: 'i' } },
+                        { asset_custodian: { $regex: cleanKeyword, $options: 'i' } },
+                        { _id: { $regex: cleanKeyword, $options: 'i' } }, // Chromebook Serial Numbers are stored in _id
+                        { mac_address: { $regex: cleanKeyword, $options: 'i' } },
+                        { ip_address: { $regex: cleanKeyword, $options: 'i' } }
+                    ];
+                }
+
+                // Run Paginated Math
                 const totalCount = await assetsColl.countDocuments(query);
                 const skip = limit === 0 ? 0 : (page - 1) * limit;
 
