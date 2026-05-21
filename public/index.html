@@ -153,7 +153,7 @@
                         payload.data.forEach(item => {
                             let custodian = item.asset_custodian || 'Unassigned';
                             
-                            // Target item._id which explicitly maps to the primary key from MongoDB
+                            // 👉 FIX: Extract the explicit _id property from the object
                             let databaseId = item._id || 'N/A';
 
                             tbody.innerHTML += `
