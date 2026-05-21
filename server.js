@@ -13,10 +13,12 @@ if (!MONGO_URI) {
     process.exit(1);
 }
 
+// 1. MIDDLEWARE PIPELINE
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
+// 2. DATABASE SETUP
 const mongoClient = new MongoClient(MONGO_URI);
 let db;
 
@@ -49,37 +51,31 @@ async function startServer() {
             }
         });
 
-        // API B: Live Asset Stream (Upgraded with Pagination & Dynamic Limits)
+        // API B: Live Asset Stream (Pagination & Filters)
         app.get('/api/v1/assets', async (req, res) => {
             try {
                 const assetsColl = db.collection('assets');
                 
-                // 1. Parse Pagination Parameters
+                // Parse Pagination & Filters
                 const page = parseInt(req.query.page, 10) || 1;
-                // If 'All' is passed, set limit to 0 (MongoDB's code for "no limit")
                 const limit = req.query.limit === 'All' ? 0 : (parseInt(req.query.limit, 10) || 15);
                 const filterType = req.query.asset_type;
                 
-                // 2. Build Query
+                // Build Query
                 let query = {};
                 if (filterType && filterType !== 'All') {
                     query.asset_type = filterType;
                 }
 
-                // 3. Count total matching documents for frontend math
                 const totalCount = await assetsColl.countDocuments(query);
-                
-                // 4. Calculate records to skip
                 const skip = limit === 0 ? 0 : (page - 1) * limit;
 
-                // 5. Execute paginated query
                 let cursor = assetsColl.find(query).sort({ last_network_sync: -1 });
                 if (skip > 0) cursor = cursor.skip(skip);
                 if (limit > 0) cursor = cursor.limit(limit);
 
                 const results = await cursor.toArray();
                 
-                // 6. Return payload with pagination metadata
                 res.json({ 
                     success: true, 
                     data: results,
