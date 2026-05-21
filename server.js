@@ -17,7 +17,7 @@ if (!MONGO_URI) {
 app.use(cors());
 app.use(express.json());
 
-// 👉 SECURE STATIC ROUTING: Serve files only from the 'public' directory
+// SECURE STATIC ROUTING: Serve files only from the 'public' directory
 app.use(express.static(path.join(__dirname, 'public')));
 
 // 2. DATABASE SETUP
@@ -32,7 +32,7 @@ async function startServer() {
 
         // 3. API ENDPOINTS
 
-        // API A: Top Level Metrics
+        // API A: Top Level Metrics (Dashboard Summary)
         app.get('/api/v1/dashboard/summary', async (req, res) => {
             try {
                 const usersColl = db.collection('users');
@@ -55,19 +55,31 @@ async function startServer() {
             }
         });
 
-        // API B: Live Asset Stream
+        // API B: Live Asset Stream (Now supports 'asset_type' filtering)
         app.get('/api/v1/assets', async (req, res) => {
             try {
                 const assetsColl = db.collection('assets');
                 const limit = parseInt(req.query.limit, 10) || 15;
-                const results = await assetsColl.find({}).sort({ last_network_sync: -1 }).limit(limit).toArray();
+                const filterType = req.query.asset_type;
+                
+                // Build the database query dynamically based on the frontend dropdown
+                let query = {};
+                if (filterType && filterType !== 'All') {
+                    query.asset_type = filterType;
+                }
+
+                const results = await assetsColl.find(query)
+                                                .sort({ last_network_sync: -1 })
+                                                .limit(limit)
+                                                .toArray();
+                
                 res.json({ success: true, data: results });
             } catch (err) {
                 res.status(500).json({ success: false, error: err.message });
             }
         });
 
-        // 👉 FRONTEND ROUTE: Explicitly target the index.html inside the 'public' folder
+        // FRONTEND ROUTE: Explicitly target the index.html inside the 'public' folder
         app.get('/', (req, res) => {
             res.sendFile(path.join(__dirname, 'public', 'index.html'));
         });

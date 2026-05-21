@@ -39,9 +39,28 @@
     </div>
 
     <div class="glass-card rounded-xl shadow-2xl overflow-hidden">
-        <div class="p-5 bg-slate-800/40 border-b border-slate-700">
+        <div class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-3 sm:space-y-0">
             <h2 class="text-lg font-bold text-white">Live Global Inventory Stream</h2>
+            
+            <div class="flex items-center space-x-3">
+                <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold tracking-wider">Filter:</label>
+                <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all cursor-pointer" onchange="runRefresh()">
+                    <option value="All">All Hardware</option>
+                    <option value="Chromebook">Chromebooks</option>
+                    <option value="iPad">iPads</option>
+                    <option value="MacBook / Mac">MacBooks & Macs</option>
+                    <option value="Apple TV">Apple TVs</option>
+                    <option value="Verkada Camera">Security Cameras</option>
+                    <option value="Verkada Access Control">Access Control</option>
+                    <option value="Network Switch">Network Switches</option>
+                    <option value="Access Point">Access Points</option>
+                    <option value="Router">Routers</option>
+                    <option value="VoIP Phone (GoToConnect)">VoIP Phones</option>
+                </select>
+                <span class="text-xs bg-slate-700 text-slate-300 px-3 py-1.5 rounded-md font-mono hidden md:inline-block">Latest 15 Records</span>
+            </div>
         </div>
+        
         <div class="overflow-x-auto">
             <table class="w-full text-left text-sm border-collapse">
                 <thead>
@@ -63,6 +82,7 @@
     <script>
         async function runRefresh() {
             try {
+                // 1. Fetch Top-Level Metrics
                 const sumRes = await fetch('/api/v1/dashboard/summary');
                 const summary = await sumRes.json();
                 if (summary.success) {
@@ -72,29 +92,50 @@
                     document.getElementById('sync-clock').innerText = `Last Refreshed: ${new Date().toLocaleTimeString()}`;
                 }
 
-                const astRes = await fetch('/api/v1/assets?limit=15');
+                // 2. Read the Dropdown Value and Fetch Filtered Assets
+                const selectedType = document.getElementById('type-filter').value;
+                let fetchUrl = '/api/v1/assets?limit=15';
+                
+                if (selectedType !== 'All') {
+                    fetchUrl += `&asset_type=${encodeURIComponent(selectedType)}`;
+                }
+
+                const astRes = await fetch(fetchUrl);
                 const assets = await astRes.json();
+                
                 if (assets.success) {
                     const tbody = document.getElementById('live-table-body');
                     tbody.innerHTML = ''; 
+                    
+                    if (assets.data.length === 0) {
+                        tbody.innerHTML = `<tr><td colspan="5" class="p-8 text-center text-slate-500 font-medium">No assets found for the selected filter.</td></tr>`;
+                        return;
+                    }
+
                     assets.data.forEach(item => {
                         let badge = "bg-slate-700/40 text-slate-300";
-                        if (["Online", "Managed"].includes(item.device_status)) badge = "bg-emerald-500/10 text-emerald-400";
-                        else if (item.device_status === "Offline") badge = "bg-rose-500/10 text-rose-400";
+                        if (["Online", "Managed"].includes(item.device_status)) badge = "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+                        else if (item.device_status === "Offline") badge = "bg-rose-500/10 text-rose-400 border border-rose-500/20";
 
                         tbody.innerHTML += `
-                            <tr class="hover:bg-slate-800/30">
+                            <tr class="hover:bg-slate-800/30 transition-colors">
                                 <td class="p-4 font-semibold text-slate-100">${item.descriptive_name}</td>
                                 <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
-                                <td class="p-4 font-mono text-xs text-slate-400">S/N: ${item.serial_number || 'N/A'}<br>MAC: ${item.mac_address || 'N/A'}</td>
+                                <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">S/N:</span> ${item.serial_number || 'N/A'}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
                                 <td class="p-4 font-mono text-xs text-cyan-400/90">${item.ip_address || 'N/A'}</td>
-                                <td class="p-4"><span class="px-2 py-1 rounded text-xs font-bold uppercase ${badge}">${item.device_status || 'Unknown'}</span></td>
+                                <td class="p-4"><span class="px-2.5 py-1 rounded-md text-xs font-bold uppercase ${badge}">${item.device_status || 'Unknown'}</span></td>
                             </tr>`;
                     });
                 }
-            } catch (err) { console.error(err); }
+            } catch (err) { 
+                console.error("Dashboard refresh failed:", err); 
+            }
         }
+        
+        // Run immediately on page load
         runRefresh();
+        
+        // Auto-refresh every 30 seconds
         setInterval(runRefresh, 30000);
     </script>
 </body>
