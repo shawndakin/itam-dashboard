@@ -133,8 +133,20 @@ async function runGoToSync() {
             const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
             const match = inventory.find(item => item.cleanMac === cleanMac);
 
-            // 👉 FIX: Changed hardware_model to model to match universal schema
+            // 👉 FIX: Dynamic Device Naming Engine
+            let generatedDeviceName = "VoIP Phone";
+            if (extNumber) {
+                generatedDeviceName = `Ext. ${extNumber}`;
+            } else if (custodian !== "Unassigned") {
+                generatedDeviceName = `VoIP (${custodian})`;
+            } else {
+                // Fallback to last 4 of MAC address if totally blank
+                generatedDeviceName = `VoIP Phone (${cleanMac.slice(-4)})`;
+            }
+
+            // Moved descriptive_name into the universal payload so it updates existing DB records!
             const devicePayload = {
+                descriptive_name: generatedDeviceName,
                 mac_address: rawMac,
                 asset_type: device.modelName && device.modelName.includes("CP") ? "Conference Phone" : "VoIP Phone",
                 model: device.modelName || "Unknown GoTo Device", 
@@ -148,7 +160,7 @@ async function runGoToSync() {
             };
 
             if (match) {
-                // Update based on the matched asset database ID
+                // Update existing record
                 assetOps.push({
                     updateOne: {
                         filter: { _id: match.id },
@@ -164,7 +176,6 @@ async function runGoToSync() {
                         filter: { _id: new ObjectId().toString() }, 
                         update: { $set: {
                             ...devicePayload,
-                            descriptive_name: "VoIP Phone (GoToConnect)",
                             physical_location: "Unknown"
                         }},
                         upsert: true
