@@ -54,34 +54,52 @@ async function runJamfSync() {
         console.log(`   ✅ Success! Found ${devices.length} raw Apple devices in Jamf School.`);
 
         for (const device of devices) {
-            // SAFEGUARD: Explicitly cast all extracted values to strings to prevent type errors
-            const rawMac = String(device.WiFiMACAddress || device.macAddress || device.ethernetMACAddress || "");
-            const serial = String(device.SerialNumber || device.serialNumber || "").toUpperCase().trim();
             
+            // 1. SAFE MAC EXTRACTION: Looking for exact Jamf School keys
+            const rawMac = String(device.wifiMacAddress || device.macAddress || device.WiFiMACAddress || device.ethernetMACAddress || "");
+            const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
+            
+            // 2. SAFE SERIAL EXTRACTION
+            const serial = String(device.serialNumber || device.SerialNumber || "").toUpperCase().trim();
             if (!serial || serial === "UNDEFINED") continue; 
 
-            const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
+            // 3. SAFE MODEL EXTRACTION: Prevents [object Object] by digging into the nested JSON
+            let rawModel = device.modelName || device.model || device.deviceModel || "Apple Hardware";
+            if (rawModel !== null && typeof rawModel === 'object') {
+                rawModel = rawModel.name || rawModel.identifier || rawModel.description || "Apple Hardware";
+            }
+            const cleanModel = String(rawModel);
+            const modelNameLower = cleanModel.toLowerCase();
+
+            // 4. SAFE CUSTODIAN EXTRACTION: Digging into the Jamf 'owner' profile object
+            let custodian = "Unassigned";
+            if (device.owner && typeof device.owner === 'object') {
+                custodian = device.owner.email || device.owner.username || device.owner.fullName || "Unassigned";
+            } else if (device.ownerName || device.username || device.emailAddress) {
+                custodian = device.ownerName || device.username || device.emailAddress;
+            }
+
+            // Assign Device Type
+            let hardwareType = "Apple Device";
+            if (modelNameLower.includes("ipad")) hardwareType = "iPad";
+            else if (modelNameLower.includes("mac") || modelNameLower.includes("book")) hardwareType = "MacBook / Mac";
+            else if (modelNameLower.includes("apple tv")) hardwareType = "Apple TV";
 
             const match = inventory.find(item => 
                 (item.serialNumber && item.serialNumber === serial) ||
                 (item.cleanMac && item.cleanMac === cleanMac && cleanMac !== "")
             );
 
-            let hardwareType = "Apple Device";
-            const modelName = String(device.modelName || device.model || "").toLowerCase();
-            
-            if (modelName.includes("ipad")) hardwareType = "iPad";
-            else if (modelName.includes("mac") || modelName.includes("book")) hardwareType = "MacBook / Mac";
-            else if (modelName.includes("apple tv")) hardwareType = "Apple TV";
-
+            // Generate universal payload
             const appleDeviceData = {
                 descriptive_name: String(device.name || device.deviceName || `${hardwareType} (${serial})`),
+                model: cleanModel,
+                asset_custodian: String(custodian),
                 device_status: "Managed", 
-                ip_address: String(device.IPAddress || device.ipAddress || "N/A"),
+                ip_address: String(device.ipAddress || device.IPAddress || "N/A"),
                 os: "Apple OS",
-                os_version: String(device.OSVersion || device.osVersion || "N/A"),
+                os_version: String(device.osVersion || device.OSVersion || "N/A"),
                 last_network_sync: new Date(),
-                assigned_user: String(device.ownerName || device.username || "Unassigned"),
                 storage_capacity: String(device.capacity || "Unknown"),
                 battery_level: String(device.batteryLevel || "Unknown")
             };
@@ -103,7 +121,6 @@ async function runJamfSync() {
                     mac_address: rawMac || "Unknown",
                     serial_number: serial,
                     asset_type: hardwareType,
-                    model: String(device.modelName || device.model || "Apple Hardware"),
                     tier: "Tier 2 (Endpoint)",
                     classification: "Standard"
                 };

@@ -133,11 +133,11 @@ async function runGoToSync() {
             const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
             const match = inventory.find(item => item.cleanMac === cleanMac);
 
-            // Standardizing variables to clean camel_case property notations matching sync-to-mongo.js
+            // 👉 FIX: Changed hardware_model to model to match universal schema
             const devicePayload = {
                 mac_address: rawMac,
                 asset_type: device.modelName && device.modelName.includes("CP") ? "Conference Phone" : "VoIP Phone",
-                hardware_model: device.modelName || "Unknown GoTo Device",
+                model: device.modelName || "Unknown GoTo Device", 
                 asset_custodian: custodian,
                 extension: extNumber,
                 incoming_did: incomingDID,

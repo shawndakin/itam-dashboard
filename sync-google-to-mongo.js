@@ -25,6 +25,27 @@ auth.subject = ADMIN_EMAIL;
 
 const adminSdk = google.admin({ version: 'directory_v1', auth });
 
+// 🧼 DATA REFINERY ENGINE: Automated converter for string scrubbing
+function cleanEmailToName(rawString) {
+    if (!rawString || rawString.trim() === "" || rawString.toLowerCase() === "unassigned") {
+        return "Unassigned";
+    }
+    // If it doesn't look like an email address, return it exactly as it is
+    if (!rawString.includes('@')) {
+        return rawString.trim();
+    }
+    try {
+        let username = rawString.split('@')[0];
+        let words = username.split(/[\._\-]/);
+        return words.map(word => {
+            if (!word) return '';
+            return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
+        }).join(' ').trim() || "Unassigned";
+    } catch (err) {
+        return rawString;
+    }
+}
+
 async function runProductionMongoSync() {
     console.log("🚀 STARTING CLOUD-NATIVE MONGO DATABASE FLEET SYNCHRONIZATION...");
     console.log("==================================================================");
@@ -143,15 +164,19 @@ async function runProductionMongoSync() {
             }
             const activeUserDomain = activeUser.split('@')[1] || '';
 
+            // Handle clean conversion of annotated user input context
+            let cleanCustodianName = cleanEmailToName(device.annotatedUser || activeUser);
+
             assetOps.push({
                 updateOne: {
                     filter: { _id: serialNumber },
                     update: { $set: {
                         id: serialNumber,
+                        serial_number: serialNumber, // 👉 COGNITIVE FIX: Added explicit serial number mapping property
                         asset_type: "Chromebook", 
                         mac_address: device.macAddress || "No Address",
                         model: device.model || "Managed Chromebook",
-                        asset_custodian: device.annotatedUser || "Unassigned", 
+                        asset_custodian: cleanCustodianName, // 👉 COGNITIVE FIX: Pushed cleanly standardized name string
                         ou_path: device.orgUnitPath || "/",
                         end_of_life: eolDate,
                         last_network_sync: device.lastSync || "Unknown",
