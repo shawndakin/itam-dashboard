@@ -13,12 +13,12 @@ if (!MONGO_URI) {
     process.exit(1);
 }
 
-// Middleware
+// 1. MIDDLEWARE PIPELINE
 app.use(cors());
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
 
-// Database setup
+// 2. DATABASE SETUP
 const mongoClient = new MongoClient(MONGO_URI);
 let db;
 
@@ -92,7 +92,7 @@ async function startServer() {
         });
 
         app.get('/', (req, res) => {
-            res.sendFile(path.join(/__dirname, 'public', 'index.html'));
+            res.sendFile(path.join(__dirname, 'public', 'index.html'));
         });
 
         app.listen(PORT, () => {
