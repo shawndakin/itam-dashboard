@@ -79,7 +79,7 @@ async function startServer() {
                     query.$or = [
                         { descriptive_name: { $regex: cleanKeyword, $options: 'i' } },
                         { asset_custodian: { $regex: cleanKeyword, $options: 'i' } },
-                        { _id: { $regex: cleanKeyword, $options: 'i' } }, // Chromebook Serial Numbers are stored in _id
+                        { _id: { $regex: cleanKeyword, $options: 'i' } }, 
                         { mac_address: { $regex: cleanKeyword, $options: 'i' } },
                         { ip_address: { $regex: cleanKeyword, $options: 'i' } }
                     ];
