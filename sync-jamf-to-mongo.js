@@ -55,15 +55,29 @@ async function runJamfSync() {
 
         for (const device of devices) {
             
-            // 1. SAFE MAC EXTRACTION: Looking for exact Jamf School keys
-            const rawMac = String(device.wifiMacAddress || device.macAddress || device.WiFiMACAddress || device.ethernetMACAddress || "");
-            const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
+            // 1. SURGICAL MAC EXTRACTION (Digging into the networkInformation object!)
+            let rawMac = "";
+            if (device.networkInformation) {
+                rawMac = device.networkInformation.WiFiMAC || device.networkInformation.ethernetMAC || "";
+            }
+            if (!rawMac) {
+                rawMac = device.wifiMacAddress || device.macAddress || device.WiFiMACAddress || device.ethernetMACAddress || "";
+            }
+            const cleanMac = String(rawMac).replace(/[:\-]/g, '').toUpperCase().trim();
             
             // 2. SAFE SERIAL EXTRACTION
             const serial = String(device.serialNumber || device.SerialNumber || "").toUpperCase().trim();
             if (!serial || serial === "UNDEFINED") continue; 
 
-            // 3. SAFE MODEL EXTRACTION: Prevents [object Object] by digging into the nested JSON
+            // 3. SURGICAL IP EXTRACTION
+            let ipAddr = "N/A";
+            if (device.networkInformation && device.networkInformation.IPAddress) {
+                ipAddr = device.networkInformation.IPAddress;
+            } else if (device.ipAddress || device.IPAddress) {
+                ipAddr = device.ipAddress || device.IPAddress;
+            }
+
+            // 4. SAFE MODEL EXTRACTION
             let rawModel = device.modelName || device.model || device.deviceModel || "Apple Hardware";
             if (rawModel !== null && typeof rawModel === 'object') {
                 rawModel = rawModel.name || rawModel.identifier || rawModel.description || "Apple Hardware";
@@ -71,7 +85,7 @@ async function runJamfSync() {
             const cleanModel = String(rawModel);
             const modelNameLower = cleanModel.toLowerCase();
 
-            // 4. SAFE CUSTODIAN EXTRACTION: Digging into the Jamf 'owner' profile object
+            // 5. SAFE CUSTODIAN EXTRACTION
             let custodian = "Unassigned";
             if (device.owner && typeof device.owner === 'object') {
                 custodian = device.owner.email || device.owner.username || device.owner.fullName || "Unassigned";
@@ -85,18 +99,21 @@ async function runJamfSync() {
             else if (modelNameLower.includes("mac") || modelNameLower.includes("book")) hardwareType = "MacBook / Mac";
             else if (modelNameLower.includes("apple tv")) hardwareType = "Apple TV";
 
+            // Match based on Serial OR the newly extracted clean MAC
             const match = inventory.find(item => 
                 (item.serialNumber && item.serialNumber === serial) ||
                 (item.cleanMac && item.cleanMac === cleanMac && cleanMac !== "")
             );
 
-            // Generate universal payload
+            // 👉 FIX: Added authoritative 'serial_number' to the base payload to overwrite bad DB entries
             const appleDeviceData = {
                 descriptive_name: String(device.name || device.deviceName || `${hardwareType} (${serial})`),
+                mac_address: rawMac || "Unknown", 
+                serial_number: serial, // Forces MongoDB to absorb the true Jamf serial!
                 model: cleanModel,
                 asset_custodian: String(custodian),
                 device_status: "Managed", 
-                ip_address: String(device.ipAddress || device.IPAddress || "N/A"),
+                ip_address: String(ipAddr), // Pushes the newly discovered nested IP
                 os: "Apple OS",
                 os_version: String(device.osVersion || device.OSVersion || "N/A"),
                 last_network_sync: new Date(),
@@ -118,8 +135,6 @@ async function runJamfSync() {
                 const newAssetPayload = {
                     ...appleDeviceData,
                     id: serial || generatedId,
-                    mac_address: rawMac || "Unknown",
-                    serial_number: serial,
                     asset_type: hardwareType,
                     tier: "Tier 2 (Endpoint)",
                     classification: "Standard"
