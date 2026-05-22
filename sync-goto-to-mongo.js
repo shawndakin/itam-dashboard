@@ -61,14 +61,15 @@ async function runGoToSync() {
         const assetsColl = db.collection('assets');
 
         console.log("\nCaching ITAM asset inventory from MongoDB...");
-        // Query current phone models stored within the unified assets list
         const knownPhones = await assetsColl.find({ 
             asset_type: { $in: ['VoIP Phone', 'Conference Phone'] } 
         }).toArray();
 
+        // 👉 UPDATED: Memorize the current IP address from MongoDB!
         const inventory = knownPhones.map(phone => ({
             id: phone._id,
-            cleanMac: (phone.mac_address || "").replace(/[:\-]/g, '').toUpperCase().trim()
+            cleanMac: (phone.mac_address || "").replace(/[:\-]/g, '').toUpperCase().trim(),
+            currentIp: phone.ip_address || "N/A" 
         }));
         console.log(`Loaded ${inventory.length} known phones from MongoDB database records.`);
 
@@ -108,12 +109,10 @@ async function runGoToSync() {
             let outgoingDID = "";
             let custodian = device.name || "Unassigned";
 
-            // Clean up UUIDs posing as names
             if (custodian.length > 25 && custodian.includes("-")) {
                 custodian = "Unassigned";
             }
 
-            // Cross-reference against the DEEP extensions array
             if (device.assignedUserKey && device.assignedUserKey.trim() !== "") {
                 const matchedExt = deepExtensions.find(ext => ext.assignedPrimaryUserKey === device.assignedUserKey);
                 
@@ -133,18 +132,21 @@ async function runGoToSync() {
             const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
             const match = inventory.find(item => item.cleanMac === cleanMac);
 
-            // Dynamic Device Naming Engine
             let generatedDeviceName = "VoIP Phone";
             if (extNumber) {
                 generatedDeviceName = `Ext. ${extNumber}`;
             } else if (custodian !== "Unassigned") {
                 generatedDeviceName = `VoIP (${custodian})`;
             } else {
-                // Fallback to last 4 of MAC address if totally blank
                 generatedDeviceName = `VoIP Phone (${cleanMac.slice(-4)})`;
             }
 
-            // Moved descriptive_name into the universal payload so it updates existing DB records!
+            // 👉 SMART IP GATE: Preserve XIQ's internal IP if it exists!
+            let finalIp = device.ipAddress || "N/A";
+            if (match && match.currentIp && match.currentIp !== "N/A" && match.currentIp !== "Unknown") {
+                finalIp = match.currentIp; 
+            }
+
             const devicePayload = {
                 descriptive_name: generatedDeviceName,
                 mac_address: rawMac,
@@ -154,14 +156,13 @@ async function runGoToSync() {
                 extension: extNumber,
                 incoming_did: incomingDID,
                 outgoing_did: outgoingDID,
-                ip_address: device.ipAddress || "N/A", // 👉 Pull the IP directly from GoTo
+                ip_address: finalIp, // Safely guarded IP injection
                 last_network_sync: new Date(),
                 tier: "Tier 3 (Public)",
                 classification: "Public"
             };
 
             if (match) {
-                // Update existing record
                 assetOps.push({
                     updateOne: {
                         filter: { _id: match.id },
@@ -171,7 +172,6 @@ async function runGoToSync() {
                 });
                 updatedCount++;
             } else {
-                // Generate a brand new clean database tracking record
                 assetOps.push({
                     updateOne: {
                         filter: { _id: new ObjectId().toString() }, 
@@ -186,7 +186,6 @@ async function runGoToSync() {
             }
         }
 
-        // 5. EXECUTE BULK TRANSACTION
         if (assetOps.length > 0) {
             console.log(`   📦 Flushing ${assetOps.length} atomic telephony logs directly to Atlas...`);
             await assetsColl.bulkWrite(assetOps);
