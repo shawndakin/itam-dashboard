@@ -22,7 +22,8 @@ async function runXiqSync() {
         let inventory = dbAssets.map(asset => ({
             id: asset._id,
             cleanMac: (asset.mac_address || "").replace(/[:\-]/g, '').toUpperCase().trim(),
-            serialNumber: (asset.id || "").toUpperCase().trim() // Our Chromebook keys use serial number as the _id/id field
+            serialNumber: (asset.id || "").toUpperCase().trim(), // Our Chromebook keys use serial number as the _id/id field
+            currentIp: asset.ip_address || "N/A" // 👉 MEMORIZE EXISTING IP
         })).filter(item => item.cleanMac !== "" || item.serialNumber !== "");
 
         console.log(`Cached ${inventory.length} live cross-reference nodes from MongoDB.\n`);
@@ -58,6 +59,12 @@ async function runXiqSync() {
                     let osFamily = /chrome|cros/i.test(rawOs) ? "ChromeOS" : 
                                    /windows/i.test(rawOs) ? "Windows" : rawOs;
 
+                    // 👉 SMART IP GATE: Only use XIQ's IP if the current one is missing/invalid
+                    let finalIp = match.currentIp;
+                    if (!finalIp || finalIp === "N/A" || finalIp === "Unknown") {
+                        finalIp = client.ip_address || match.currentIp;
+                    }
+
                     const clientUpdate = {
                         network_switch_ap: client.device_name || client.ap_hostname || "Unknown",
                         network_switch_ap_mac: client.device_mac_address || "Unknown", 
@@ -65,7 +72,7 @@ async function runXiqSync() {
                         network_port: client.port || "N/A",
                         network_vlan: client.vlan !== undefined ? String(client.vlan) : "N/A",
                         device_status: "Online",
-                        ip_address: client.ip_address || "N/A",
+                        ip_address: finalIp, // Safely apply the validated IP
                         os: osFamily,
                         last_network_sync: new Date()
                     };
@@ -196,7 +203,7 @@ async function runXiqSync() {
 
         console.log(`\n--- Sync Complete ---`);
         console.log(`> Total Clients Stitched & Appended: ${clientMatches}`);
-        console.log(`> Infrastructure Nodes Updated:     ${deviceMatches}`);
+        console.log(`> Infrastructure Nodes Updated:      ${deviceMatches}`);
         console.log(`> New Infrastructure Devices Added: ${deviceAdded}`);
 
     } catch (error) {
