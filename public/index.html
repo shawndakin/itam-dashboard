@@ -244,7 +244,6 @@
             document.getElementById('modal-type').innerText = asset.asset_type || 'Unclassified';
             document.getElementById('modal-model').innerText = asset.model || 'Unknown Model Configuration';
 
-            // 👉 BASELINE OS STRING EXTRACTION
             document.getElementById('modal-os').innerText = asset.os_version && asset.os_version !== 'N/A' ? `${asset.os} (${asset.os_version})` : (asset.os || 'Unknown OS Platform');
 
             // Section 3 Injection
@@ -264,23 +263,21 @@
             const box1 = document.getElementById('modal-extra-box-1');
             const box2 = document.getElementById('modal-extra-box-2');
             
-            // 👉 CONDITIONALLY APPEND MATCHING USER DIRECTORY TELEMETRY
+            // APPEND USER DIRECTORY TELEMETRY IF POPULATED
             if (asset.custodian_profile) {
                 const profile = asset.custodian_profile;
                 const mfaStatus = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
                 
-                // Append organizational role to the core hardware OS flag
                 document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
                 
                 box1.classList.remove('hidden');
                 box2.classList.remove('hidden');
-                // 👉 REDEFINED CUSTOM GOOGLE DIRECTORY LABELS
+                // 👉 APPLIED TARGETED RE-LABELS (Google MFA state / Google Connected Applications / Apps Associated)
                 document.getElementById('modal-extra-label-1').innerText = "Google MFA state";
                 document.getElementById('modal-extra-val-1').innerText = mfaStatus;
                 document.getElementById('modal-extra-label-2').innerText = "Google Connected Applications";
-                document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Core App Licenses`;
+                document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Apps Associated`;
             } else {
-                // Fallback loops for hardware specifications if unassigned
                 if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
                     box1.classList.remove('hidden');
                     box2.classList.remove('hidden');
