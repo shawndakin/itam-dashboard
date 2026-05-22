@@ -6,6 +6,12 @@ const MONGO_URI = process.env.MONGO_URI;
 const XIQ_TOKEN = process.env.XIQ_TOKEN; 
 const BASE_URL = "https://api.extremecloudiq.com";
 
+// 🧼 BULLETPROOF MAC NORMALIZATION ENGINE
+function normalizeMac(mac) {
+    if (!mac) return "";
+    return String(mac).replace(/[^A-Fa-f0-9]/g, '').toUpperCase().trim();
+}
+
 async function runXiqSync() {
     console.log("--- Starting Dual-Pass ExtremeCloud IQ Sync to MongoDB Atlas ---");
     const mongoClient = new MongoClient(MONGO_URI);
@@ -21,9 +27,10 @@ async function runXiqSync() {
         
         let inventory = dbAssets.map(asset => ({
             id: asset._id,
-            cleanMac: (asset.mac_address || "").replace(/[:\-]/g, '').toUpperCase().trim(),
-            serialNumber: (asset.id || "").toUpperCase().trim(), // Our Chromebook keys use serial number as the _id/id field
-            currentIp: asset.ip_address || "N/A" // 👉 MEMORIZE EXISTING IP
+            cleanMac: normalizeMac(asset.mac_address),
+            serialNumber: String(asset.id || "").toUpperCase().trim(),
+            currentIp: asset.ip_address || "N/A",
+            currentName: asset.descriptive_name || "Unknown" // 👉 MEMORIZE EXISTING NAME
         })).filter(item => item.cleanMac !== "" || item.serialNumber !== "");
 
         console.log(`Cached ${inventory.length} live cross-reference nodes from MongoDB.\n`);
@@ -31,7 +38,7 @@ async function runXiqSync() {
         let assetOps = [];
 
         // ====================================================================
-        // PASS 1: SYNC CLIENTS (Chromebooks, Laptops roaming on Wi-Fi/Ethernet)
+        // PASS 1: SYNC CLIENTS (Chromebooks, VoIP, Laptops roaming on Wi-Fi/Ethernet)
         // ====================================================================
         let clientPage = 1;
         let clientMatches = 0;
@@ -51,7 +58,7 @@ async function runXiqSync() {
                 const rawMac = client.mac || client.mac_address || client.macAddress;
                 if (!rawMac) continue;
 
-                const cleanXiqMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
+                const cleanXiqMac = normalizeMac(rawMac);
                 const match = inventory.find(item => item.cleanMac === cleanXiqMac);
 
                 if (match) {
@@ -59,7 +66,7 @@ async function runXiqSync() {
                     let osFamily = /chrome|cros/i.test(rawOs) ? "ChromeOS" : 
                                    /windows/i.test(rawOs) ? "Windows" : rawOs;
 
-                    // 👉 SMART IP GATE: Only use XIQ's IP if the current one is missing/invalid
+                    // 👉 SMART IP GATE
                     let finalIp = match.currentIp;
                     if (!finalIp || finalIp === "N/A" || finalIp === "Unknown") {
                         finalIp = client.ip_address || match.currentIp;
@@ -72,17 +79,20 @@ async function runXiqSync() {
                         network_port: client.port || "N/A",
                         network_vlan: client.vlan !== undefined ? String(client.vlan) : "N/A",
                         device_status: "Online",
-                        ip_address: finalIp, // Safely apply the validated IP
+                        ip_address: finalIp,
                         os: osFamily,
                         last_network_sync: new Date()
                     };
 
+                    // 👉 SMART NAME GATE: Only overwrite if existing name is useless
                     const clientName = client.hostname || client.host_name || ""; 
                     if (clientName.trim() !== "") {
-                        clientUpdate.descriptive_name = clientName.trim();
+                        const existingName = match.currentName;
+                        if (!existingName || existingName === "Unknown" || existingName === "N/A" || existingName === "Unknown Device") {
+                            clientUpdate.descriptive_name = clientName.trim();
+                        }
                     }
 
-                    // Push as an atomic merge/update onto the existing Chromebook/VoIP document
                     assetOps.push({
                         updateOne: {
                             filter: { _id: match.id },
@@ -120,8 +130,8 @@ async function runXiqSync() {
                 const rawMac = device.mac_address || "";
                 if (!rawMac) continue;
 
-                const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
-                const serial = (device.serial_number || "").toUpperCase().trim();
+                const cleanMac = normalizeMac(rawMac); 
+                const serial = String(device.serial_number || "").toUpperCase().trim();
 
                 const match = inventory.find(item => 
                     (item.cleanMac && item.cleanMac === cleanMac) || 
@@ -158,7 +168,6 @@ async function runXiqSync() {
                     });
                     deviceMatches++;
                 } else {
-                    // Generate a standard ObjectId placeholder for fresh infrastructure items
                     const generatedId = new ObjectId().toString();
                     const newAssetData = {
                         ...networkData,
@@ -180,7 +189,6 @@ async function runXiqSync() {
                         }
                     });
 
-                    // Add item to memory cache to protect against duplicate reads if API pages loop
                     inventory.push({
                         id: generatedId,
                         cleanMac: cleanMac,

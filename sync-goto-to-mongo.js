@@ -133,7 +133,7 @@ async function runGoToSync() {
             const cleanMac = rawMac.replace(/[:\-]/g, '').toUpperCase().trim();
             const match = inventory.find(item => item.cleanMac === cleanMac);
 
-            // 👉 FIX: Dynamic Device Naming Engine
+            // Dynamic Device Naming Engine
             let generatedDeviceName = "VoIP Phone";
             if (extNumber) {
                 generatedDeviceName = `Ext. ${extNumber}`;
@@ -154,6 +154,7 @@ async function runGoToSync() {
                 extension: extNumber,
                 incoming_did: incomingDID,
                 outgoing_did: outgoingDID,
+                ip_address: device.ipAddress || "N/A", // 👉 Pull the IP directly from GoTo
                 last_network_sync: new Date(),
                 tier: "Tier 3 (Public)",
                 classification: "Public"
