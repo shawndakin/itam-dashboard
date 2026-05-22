@@ -74,6 +74,7 @@
                             <option value="25">25</option>
                             <option value="50">50</option>
                             <option value="100">100</option>
+                            <option value="All">All</option>
                         </select>
                     </div>
                 </div>
@@ -107,8 +108,8 @@
         </div>
     </div>
 
-    <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4 animate-fade-in" onclick="closeModal()">
-        <div class="glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-200" onclick="event.stopPropagation()">
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal()">
+        <div class="glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
             <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
                 <div>
                     <h3 id="modal-title" class="text-xl font-bold text-cyan-400">Device Specifications</h3>
@@ -197,7 +198,7 @@
     <script>
         let currentPage = 1;
         let totalPages = 1;
-        let activePayloadCache = []; // Caches current rows for modal instantiation
+        let activePayloadCache = [];
 
         function resetPaginationAndRefresh() {
             currentPage = 1;
@@ -214,15 +215,12 @@
             }
         }
 
-        // 👉 OPEN MODAL LOGIC POINTER
         function openDeviceModal(assetId) {
             const asset = activePayloadCache.find(item => item._id === assetId);
             if (!asset) return;
 
-            // Header Title injection
             document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
             
-            // Section 1 Injection
             const statusNode = document.getElementById('modal-status');
             statusNode.innerText = asset.device_status || 'Unknown';
             if (String(asset.device_status).toLowerCase() === 'online') {
@@ -235,7 +233,6 @@
             document.getElementById('modal-parent').innerText = asset.network_switch_ap || 'Direct Interface / Unknown';
             document.getElementById('modal-sync').innerText = asset.last_network_sync ? new Date(asset.last_network_sync).toLocaleString() : 'Never';
 
-            // Section 2 Injection
             let displaySerial = asset.serial_number || asset._id || 'N/A';
             if (displaySerial.length === 24 && /^[0-9a-fA-F]{24}$/.test(displaySerial)) {
                 displaySerial = 'Unknown (Awaiting Device Profile)';
@@ -245,7 +242,6 @@
             document.getElementById('modal-type').innerText = asset.asset_type || 'Unclassified';
             document.getElementById('modal-model').innerText = asset.model || 'Unknown Model Configuration';
 
-            // Section 3 Injection (Stitching Custodian Name format)
             let rawCustodian = asset.asset_custodian || 'Unassigned';
             let custodianLabel = rawCustodian;
             if (rawCustodian.includes('@')) {
@@ -258,32 +254,47 @@
                 custodianLabel += ` (Ext. ${asset.extension})`;
             }
             document.getElementById('modal-custodian').innerText = custodianLabel;
-            document.getElementById('modal-os').innerText = asset.os_version && asset.os_version !== 'N/A' ? `${asset.os} (${asset.os_version})` : (asset.os || 'Unknown OS Platform');
 
-            // Handle Conditional Telephony Fields
             const box1 = document.getElementById('modal-extra-box-1');
             const box2 = document.getElementById('modal-extra-box-2');
             
-            if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
+            // 👉 INJECT STITCHED USER DIRECTORY DATA IF POPULATED
+            if (asset.custodian_profile) {
+                const profile = asset.custodian_profile;
+                const mfaStatus = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
+                document.getElementById('modal-os').innerText = `${asset.os || 'Unknown OS'} [${profile.role || 'User'}]`;
+                
                 box1.classList.remove('hidden');
                 box2.classList.remove('hidden');
-                document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
-                document.getElementById('modal-extra-val-1').innerText = asset.incoming_did || 'None';
-                document.getElementById('modal-extra-label-2').innerText = "Outbound DID Profile";
-                document.getElementById('modal-extra-val-2').innerText = asset.outgoing_did || 'None';
-            } else if (asset.battery_level && asset.battery_level !== 'Unknown') {
-                box1.classList.remove('hidden');
-                box2.classList.remove('hidden');
-                document.getElementById('modal-extra-label-1').innerText = "Battery Capacity State";
-                document.getElementById('modal-extra-val-1').innerText = `${Math.round(parseFloat(asset.battery_level) * 100)}% Available`;
-                document.getElementById('modal-extra-label-2').innerText = "Storage Capacity Flag";
-                document.getElementById('modal-extra-val-2').innerText = asset.storage_capacity ? `${asset.storage_capacity} GB` : 'Unknown';
+                document.getElementById('modal-extra-label-1').innerText = "Directory Security State (MFA)";
+                document.getElementById('modal-extra-val-1').innerText = mfaStatus;
+                document.getElementById('modal-extra-label-2').innerText = "Enterprise Connected Applications";
+                document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Core App Licenses`;
             } else {
-                box1.classList.add('hidden');
-                box2.classList.add('hidden');
+                // Regular OS render path if profile doesn't exist
+                document.getElementById('modal-os').innerText = asset.os_version && asset.os_version !== 'N/A' ? `${asset.os} (${asset.os_version})` : (asset.os || 'Unknown OS Platform');
+                
+                // Fallback to structural device specifications logs
+                if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
+                    box1.classList.remove('hidden');
+                    box2.classList.remove('hidden');
+                    document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
+                    document.getElementById('modal-extra-val-1').innerText = asset.incoming_did || 'None';
+                    document.getElementById('modal-extra-label-2').innerText = "Outbound DID Profile";
+                    document.getElementById('modal-extra-val-2').innerText = asset.outgoing_did || 'None';
+                } else if (asset.battery_level && asset.battery_level !== 'Unknown' && asset.battery_level !== '0.02') {
+                    box1.classList.remove('hidden');
+                    box2.classList.remove('hidden');
+                    document.getElementById('modal-extra-label-1').innerText = "Battery Capacity State";
+                    document.getElementById('modal-extra-val-1').innerText = `${Math.round(parseFloat(asset.battery_level) * 100)}% Available`;
+                    document.getElementById('modal-extra-label-2').innerText = "Storage Capacity Flag";
+                    document.getElementById('modal-extra-val-2').innerText = asset.storage_capacity ? `${asset.storage_capacity} GB` : 'Unknown';
+                } else {
+                    box1.classList.add('hidden');
+                    box2.classList.add('hidden');
+                }
             }
 
-            // Show Modal Container
             const targetModal = document.getElementById('detail-modal');
             targetModal.classList.remove('hidden');
             setTimeout(() => {
@@ -329,7 +340,7 @@
                 const payload = await astRes.json();
                 
                 if (payload.success) {
-                    activePayloadCache = payload.data; // Cache active rows locally
+                    activePayloadCache = payload.data;
                     const tbody = document.getElementById('live-table-body');
                     tbody.innerHTML = ''; 
                     
@@ -353,7 +364,6 @@
                                 displaySerial = 'Unknown';
                             }
 
-                            // 👉 Added cursor-pointer, custom row hover treatments, and openDeviceModal click trigger
                             tbody.innerHTML += `
                                 <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-cyan-400 transition-all duration-150" onclick="openDeviceModal('${item._id}')">
                                     <td class="p-4 font-semibold text-slate-100">${item.descriptive_name || 'N/A'}</td>
