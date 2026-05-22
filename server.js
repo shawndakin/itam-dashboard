@@ -14,7 +14,6 @@ if (!MONGO_URI) {
 
 const mongoClient = new MongoClient(MONGO_URI);
 
-// Serve standard frontend static assets out of the public folder
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
@@ -22,7 +21,6 @@ app.use(express.json());
 app.get('/api/v1/dashboard/summary', async (req, res) => {
     try {
         const db = mongoClient.db();
-        
         const totalTrackedAssets = await db.collection('assets').countDocuments({});
         const onlineAssetsCount = await db.collection('assets').countDocuments({ device_status: "Online" });
         const totalManagedUsers = await db.collection('users').countDocuments({});
@@ -40,14 +38,13 @@ app.get('/api/v1/dashboard/summary', async (req, res) => {
     }
 });
 
-// --- ENDPOINT: GLOBAL SEARCH, FILTER, AND USER PROFILE STITCHING STREAM ---
+// --- ENDPOINT: SEARCH, FILTER, AND SELF-HEALING USER STITCHING ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
         const limit = req.query.limit === 'All' ? 0 : (parseInt(req.query.limit) || 15);
         const skip = (page - 1) * (limit || 0);
 
-        // Build dynamic regex evaluation match filters
         let matchStage = {};
         if (req.query.asset_type) {
             matchStage.asset_type = req.query.asset_type;
@@ -67,26 +64,53 @@ app.get('/api/v1/assets', async (req, res) => {
         const db = mongoClient.db();
         const assetsColl = db.collection('assets');
 
-        // MongoDB Aggregation Pipeline Architecture
+        // Dynamic Aggregation Engine with Identity Matching Fallbacks
         const pipeline = [
             { $match: matchStage },
+            
+            // 🧠 PHASE 1: SELF-HEALING STRING NORMALIZATION
+            {
+                $addFields: {
+                    normalized_lookup_emails: {
+                        $cond: {
+                            // Check if the custodian string contains an email symbol
+                            if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } },
+                            // If it does, simply lowercase it to fix capitalization differences
+                            then: [{ $toLower: "$asset_custodian" }],
+                            // If it's just "First Last", convert space to dot and generate domain guesses
+                            else: {
+                                $let: {
+                                    vars: {
+                                        dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } }
+                                    },
+                                    in: [
+                                        { $concat: ["$$dotted", "@staff.nctschools.org"] },
+                                        { $concat: ["$$dotted", "@student.nctschools.org"] }
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+
+            // 👥 PHASE 2: STREAMLINED DATA JOIN
             {
                 $lookup: {
                     from: "users",
-                    localField: "asset_custodian",
-                    foreignField: "_id", // Matches asset custodian string straight to User email ID
+                    localField: "normalized_lookup_emails", // Matches against our clean array of options
+                    foreignField: "_id",
                     as: "custodian_profile"
                 }
             },
             {
                 $unwind: {
                     path: "$custodian_profile",
-                    preserveNullAndEmptyArrays: true // Keeps the asset visible even if unassigned!
+                    preserveNullAndEmptyArrays: true
                 }
             }
         ];
 
-        // Only enforce pagination arrays if limit is not explicit to "All"
         if (limit > 0) {
             pipeline.push({ $skip: skip }, { $limit: limit });
         }
@@ -110,7 +134,6 @@ app.get('/api/v1/assets', async (req, res) => {
     }
 });
 
-// Start the enterprise database bridge instance
 async function startServer() {
     try {
         console.log("Connecting to MongoDB Atlas Cluster Node...");
@@ -118,7 +141,7 @@ async function startServer() {
         console.log("✅ Database Engine Linked Successfully.");
         
         app.listen(PORT, () => {
-            console.log(`🚀 ITAM Unified Application Active and listening on port ${PORT}`);
+            console.log(`🚀 ITAM Unified Application Active on port ${PORT}`);
         });
     } catch (err) {
         console.error("❌ App initialization aborted:", err.message);
