@@ -8,9 +8,10 @@
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
         .glass-card { background: rgba(30, 41, 59, 0.7); border: 1px solid #334155; backdrop-filter: blur(8px); }
+        .modal-backdrop { background: rgba(15, 23, 42, 0.75); backdrop-filter: blur(4px); }
     </style>
 </head>
-<body class="min-h-screen p-6 font-sans">
+<body class="min-h-screen p-6 font-sans relative">
 
     <header class="mb-8 flex justify-between items-center border-b border-slate-700 pb-4">
         <div>
@@ -56,13 +57,13 @@
                         <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all cursor-pointer" onchange="resetPaginationAndRefresh()">
                             <option value="All">All Hardware</option>
                             <option value="Chromebook">Chromebooks</option>
-                            <option value="Apple Device">Apple Devices</option>
-                            <option value="Verkada Camera">Security Cameras</option>
-                            <option value="Access Point">Access Points</option>
-                            <option value="Network Switch">Network Switches</option>
-                            <option value="Network Device">Other Network Devices</option>
+                            <option value="iPad">iPads</option>
+                            <option value="MacBook / Mac">Macs</option>
                             <option value="VoIP Phone">VoIP Phones</option>
                             <option value="Conference Phone">Conference Phones</option>
+                            <option value="Access Point">Access Points</option>
+                            <option value="Network Switch">Network Switches</option>
+                            <option value="Verkada Camera">Security Cameras</option>
                         </select>
                     </div>
 
@@ -74,9 +75,6 @@
                             <option value="25">25</option>
                             <option value="50">50</option>
                             <option value="100">100</option>
-                            <option value="250">250</option>
-                            <option value="500">500</option>
-                            <option value="All">All</option>
                         </select>
                     </div>
                 </div>
@@ -110,9 +108,97 @@
         </div>
     </div>
 
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4 animate-fade-in" onclick="closeModal()">
+        <div class="glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-200" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 id="modal-title" class="text-xl font-bold text-cyan-400">Device Specifications</h3>
+                    <p id="modal-subtitle" class="text-xs text-slate-400 mt-1">Global Unified Telemetry Document</p>
+                </div>
+                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+                
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Network Context & State</h4>
+                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
+                        <div>
+                            <span class="block text-xs text-slate-500">Live Network Status</span>
+                            <span id="modal-status" class="text-sm font-semibold">--</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-slate-500">Internal IP Address</span>
+                            <span id="modal-ip" class="text-sm font-mono font-medium text-cyan-300">--</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-slate-500">Parent Access Point / Switch</span>
+                            <span id="modal-parent" class="text-sm font-medium text-slate-200">--</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-slate-500">Network Sync Boundary</span>
+                            <span id="modal-sync" class="text-sm text-slate-300">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Hardware Credentials</h4>
+                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
+                        <div>
+                            <span class="block text-xs text-slate-500">Serial Number (S/N)</span>
+                            <span id="modal-sn" class="text-sm font-mono text-slate-200 select-all">--</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-slate-500">MAC Address</span>
+                            <span id="modal-mac" class="text-sm font-mono text-slate-200 select-all">--</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-slate-500">Hardware Class</span>
+                            <span id="modal-type" class="text-sm font-medium text-slate-200">--</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-slate-500">Product Model</span>
+                            <span id="modal-model" class="text-sm text-slate-300">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Ownership & System Metadata</h4>
+                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
+                        <div>
+                            <span class="block text-xs text-slate-500">Assigned Identity / Extension</span>
+                            <span id="modal-custodian" class="text-sm font-semibold text-emerald-400">--</span>
+                        </div>
+                        <div>
+                            <span class="block text-xs text-slate-500">Operating System</span>
+                            <span id="modal-os" class="text-sm text-slate-200">--</span>
+                        </div>
+                        <div id="modal-extra-box-1" class="hidden">
+                            <span id="modal-extra-label-1" class="block text-xs text-slate-500">Extra Label 1</span>
+                            <span id="modal-extra-val-1" class="text-sm text-slate-200">--</span>
+                        </div>
+                        <div id="modal-extra-box-2" class="hidden">
+                            <span id="modal-extra-label-2" class="block text-xs text-slate-500">Extra Label 2</span>
+                            <span id="modal-extra-val-2" class="text-sm text-slate-200">--</span>
+                        </div>
+                    </div>
+                </div>
+
+            </div>
+            <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
+                <button onclick="closeModal()" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Details</button>
+            </div>
+        </div>
+    </div>
+
     <script>
         let currentPage = 1;
         let totalPages = 1;
+        let activePayloadCache = []; // Caches current rows for modal instantiation
 
         function resetPaginationAndRefresh() {
             currentPage = 1;
@@ -129,9 +215,95 @@
             }
         }
 
+        // 👉 OPEN MODAL LOGIC POINTER
+        function openDeviceModal(assetId) {
+            const asset = activePayloadCache.find(item => item._id === assetId);
+            if (!asset) return;
+
+            // Header Title injection
+            document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
+            
+            // Section 1 Injection
+            const statusNode = document.getElementById('modal-status');
+            statusNode.innerText = asset.device_status || 'Unknown';
+            if (String(asset.device_status).toLowerCase() === 'online') {
+                statusNode.className = 'text-sm font-bold text-emerald-400';
+            } else {
+                statusNode.className = 'text-sm font-bold text-slate-400';
+            }
+            
+            document.getElementById('modal-ip').innerText = asset.ip_address || 'N/A';
+            document.getElementById('modal-parent').innerText = asset.network_switch_ap || 'Direct Interface / Unknown';
+            document.getElementById('modal-sync').innerText = asset.last_network_sync ? new Date(asset.last_network_sync).toLocaleString() : 'Never';
+
+            // Section 2 Injection
+            let displaySerial = asset.serial_number || asset._id || 'N/A';
+            if (displaySerial.length === 24 && /^[0-9a-fA-F]{24}$/.test(displaySerial)) {
+                displaySerial = 'Unknown (Awaiting Device Profile)';
+            }
+            document.getElementById('modal-sn').innerText = displaySerial;
+            document.getElementById('modal-mac').innerText = asset.mac_address || 'N/A';
+            document.getElementById('modal-type').innerText = asset.asset_type || 'Unclassified';
+            document.getElementById('modal-model').innerText = asset.model || 'Unknown Model Configuration';
+
+            // Section 3 Injection (Stitching Custodian Name format)
+            let rawCustodian = asset.asset_custodian || 'Unassigned';
+            let custodianLabel = rawCustodian;
+            if (rawCustodian.includes('@')) {
+                try {
+                    let username = rawCustodian.split('@')[0];
+                    custodianLabel = username.split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
+                } catch(e){}
+            }
+            if (asset.extension) {
+                custodianLabel += ` (Ext. ${asset.extension})`;
+            }
+            document.getElementById('modal-custodian').innerText = custodianLabel;
+            document.getElementById('modal-os').innerText = asset.os_version && asset.os_version !== 'N/A' ? `${asset.os} (${asset.os_version})` : (asset.os || 'Unknown OS Platform');
+
+            // Handle Conditional Telephony Fields
+            const box1 = document.getElementById('modal-extra-box-1');
+            const box2 = document.getElementById('modal-extra-box-2');
+            
+            if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
+                box1.classList.remove('hidden');
+                box2.classList.remove('hidden');
+                document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
+                document.getElementById('modal-extra-val-1').innerText = asset.incoming_did || 'None';
+                document.getElementById('modal-extra-label-2').innerText = "Outbound DID Profile";
+                document.getElementById('modal-extra-val-2').innerText = asset.outgoing_did || 'None';
+            } else if (asset.battery_level && asset.battery_level !== 'Unknown') {
+                box1.classList.remove('hidden');
+                box2.classList.remove('hidden');
+                document.getElementById('modal-extra-label-1').innerText = "Battery Capacity State";
+                document.getElementById('modal-extra-val-1').innerText = `${Math.round(parseFloat(asset.battery_level) * 100)}% Available`;
+                document.getElementById('modal-extra-label-2').innerText = "Storage Capacity Flag";
+                document.getElementById('modal-extra-val-2').innerText = asset.storage_capacity ? `${asset.storage_capacity} GB` : 'Unknown';
+            } else {
+                box1.classList.add('hidden');
+                box2.classList.add('hidden');
+            }
+
+            // Show Modal Container
+            const targetModal = document.getElementById('detail-modal');
+            targetModal.classList.remove('hidden');
+            setTimeout(() => {
+                targetModal.firstElementChild.classList.remove('scale-95');
+                targetModal.firstElementChild.classList.add('scale-100');
+            }, 10);
+        }
+
+        function closeModal() {
+            const targetModal = document.getElementById('detail-modal');
+            targetModal.firstElementChild.classList.remove('scale-100');
+            targetModal.firstElementChild.classList.add('scale-95');
+            setTimeout(() => {
+                targetModal.classList.add('hidden');
+            }, 150);
+        }
+
         async function runRefresh() {
             try {
-                // 1. Fetch Summary Metrics
                 const sumRes = await fetch('/api/v1/dashboard/summary');
                 const summary = await sumRes.json();
                 if (summary.success) {
@@ -141,7 +313,6 @@
                     document.getElementById('sync-clock').innerText = `Last Refreshed: ${new Date().toLocaleTimeString()}`;
                 }
 
-                // 2. Build Query with Type Filter and Global Search Box value
                 const selectedType = document.getElementById('type-filter').value;
                 const limit = document.getElementById('limit-filter').value;
                 const searchVal = document.getElementById('global-search').value;
@@ -159,6 +330,7 @@
                 const payload = await astRes.json();
                 
                 if (payload.success) {
+                    activePayloadCache = payload.data; // Cache active rows locally
                     const tbody = document.getElementById('live-table-body');
                     tbody.innerHTML = ''; 
                     
@@ -172,28 +344,19 @@
                             if (rawCustodian.includes('@')) {
                                 try {
                                     let username = rawCustodian.split('@')[0];
-                                    let words = username.split(/[\._\-]/);
-                                    
-                                    custodian = words.map(word => {
-                                        if (!word) return '';
-                                        return word.charAt(0).toUpperCase() + word.slice(1).toLowerCase();
-                                    }).join(' ').trim();
-                                    
+                                    custodian = username.split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ').trim();
                                     if (!custodian) custodian = rawCustodian;
-                                } catch (err) {
-                                    custodian = rawCustodian;
-                                }
+                                } catch (err) { custodian = rawCustodian; }
                             }
 
-                            // 👉 SMART S/N DISPLAY LOGIC
                             let displaySerial = item.serial_number || item._id || 'N/A';
-                            // If the serial is a 24-character MongoDB ObjectId hash, hide it
                             if (displaySerial.length === 24 && /^[0-9a-fA-F]{24}$/.test(displaySerial)) {
                                 displaySerial = 'Unknown';
                             }
 
+                            // 👉 Added cursor-pointer, custom row hover treatments, and openDeviceModal click trigger
                             tbody.innerHTML += `
-                                <tr class="hover:bg-slate-800/30 transition-colors">
+                                <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-cyan-400 transition-all duration-150" onclick="openDeviceModal('${item._id}')">
                                     <td class="p-4 font-semibold text-slate-100">${item.descriptive_name || 'N/A'}</td>
                                     <td class="p-4 text-emerald-400 text-sm font-medium">${custodian}</td>
                                     <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
@@ -204,7 +367,6 @@
                         });
                     }
 
-                    // 3. Update Pagination UI Math
                     totalPages = payload.pagination.totalPages;
                     const total = payload.pagination.total;
                     const currentLimit = payload.pagination.limit;
