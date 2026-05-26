@@ -35,7 +35,7 @@ app.get('/api/v1/dashboard/summary', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- NEW ENDPOINT: NESSUS WEB UPLOADER & PARSER ---
+// --- ENDPOINT: NESSUS WEB UPLOADER & PARSER ---
 app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, error: "No file was uploaded." });
 
@@ -214,6 +214,7 @@ app.get('/api/v1/users/:id/devices', async (req, res) => {
                 }
             },
             { $match: { normalized_lookup_emails: targetUser } },
+            // Included the lookup so jumping back to the user works infinitely
             { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
             { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } }
         ];
@@ -229,6 +230,19 @@ app.get('/api/v1/users/:id/apps', async (req, res) => {
         const targetUser = String(req.params.id).toLowerCase();
         const db = mongoClient.db();
         const data = await db.collection('apps').find({ user_email: targetUser }).toArray();
+        res.json({ success: true, data });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- ENDPOINT: GET VULNERABILITIES BY IP ---
+app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
+    try {
+        const targetIp = req.params.ip;
+        const db = mongoClient.db();
+        
+        // Find all vulnerabilities logged against this specific IP address
+        const data = await db.collection('vulnerabilities').find({ host_ip: targetIp }).toArray();
+        
         res.json({ success: true, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
