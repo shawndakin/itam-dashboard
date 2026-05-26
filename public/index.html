@@ -188,7 +188,7 @@
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Device Custodian</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div class="col-span-2"><span class="block text-xs text-slate-500">Assigned Identity / Extension</span><span id="modal-custodian" class="text-sm font-semibold text-emerald-400">--</span></div>
+                        <div class="col-span-2"><span class="block text-xs text-slate-500">Assigned Identity / Extension</span><span id="modal-custodian" class="text-sm font-semibold text-emerald-400 transition-all">--</span></div>
                         <div id="modal-extra-box-1" class="hidden"><span id="modal-extra-label-1" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-1" class="text-sm text-slate-200">--</span></div>
                         <div id="modal-extra-box-2" class="hidden"><span id="modal-extra-label-2" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-2" class="text-sm text-slate-200">--</span></div>
                     </div>
@@ -229,7 +229,6 @@
                         <div id="u-modal-devices-loading" class="text-xs text-slate-500 italic mb-2">Querying infrastructure...</div>
                         <ul id="u-modal-devices-list" class="space-y-2"></ul>
                     </div>
-
                     <div>
                         <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Connected Applications</h4>
                         <div id="u-modal-apps-loading" class="text-xs text-slate-500 italic mb-2">Querying integrations...</div>
@@ -339,12 +338,11 @@
                     const res = await fetch(url);
                     const payload = await res.json();
                     if (payload.success && Array.isArray(payload.data)) {
-                        activeUsersCache = payload.data; // Cache users for the profile modal
+                        activeUsersCache = payload.data; 
                         const tbody = document.getElementById('table-users-body');
                         tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">No matching directory rows found.</td></tr>` : '';
                         
                         payload.data.forEach(user => {
-                            // 👉 ADDED CLICK HANDLER TO USER ROW
                             tbody.innerHTML += `
                                 <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-blue-400 transition-all duration-150" onclick="openUserModal('${user._id}')">
                                     <td class="p-4 font-semibold text-slate-200 select-all">${user._id}</td>
@@ -383,9 +381,6 @@
                 }
             } catch (err) { 
                 console.error("Refresh sequence halted:", err); 
-                document.getElementById('status-badge').innerText = "Data Fetch Failed";
-                document.getElementById('status-badge').className = "px-3 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20 animate-pulse";
-                document.getElementById('sync-clock').innerText = err.message || "Check Browser Console for Details";
             }
         }
 
@@ -398,7 +393,7 @@
             document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
         }
 
-        // --- HARDWARE MODAL LOGIC ---
+        // --- HARDWARE MODAL WITH CROSS-LINKING TO USER ---
         function openDeviceModal(assetId) {
             const asset = activeHardwareCache.find(item => item._id === assetId);
             if (!asset) return;
@@ -413,9 +408,7 @@
             document.getElementById('modal-sync').innerText = asset.last_network_sync ? new Date(asset.last_network_sync).toLocaleString() : 'Never';
 
             let rawSerial = String(asset.serial_number || 'Unknown');
-            let displaySerial = (rawSerial.length !== 24 && rawSerial !== 'Unknown') ? rawSerial : 'Unknown';
-            
-            document.getElementById('modal-sn').innerText = displaySerial;
+            document.getElementById('modal-sn').innerText = (rawSerial.length !== 24 && rawSerial !== 'Unknown') ? rawSerial : 'Unknown';
             document.getElementById('modal-mac').innerText = asset.mac_address || 'N/A';
             document.getElementById('modal-type').innerText = asset.asset_type || 'Unclassified';
             document.getElementById('modal-model').innerText = asset.model || 'Unknown Model Configuration';
@@ -424,20 +417,37 @@
             let rawCustodian = String(asset.asset_custodian || 'Unassigned');
             let custodianLabel = rawCustodian.includes('@') ? rawCustodian.split('@')[0].split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : rawCustodian;
             if (asset.extension) custodianLabel += ` (Ext. ${asset.extension})`;
-            document.getElementById('modal-custodian').innerText = custodianLabel;
-
+            
+            const custodianNode = document.getElementById('modal-custodian');
             const box1 = document.getElementById('modal-extra-box-1');
             const box2 = document.getElementById('modal-extra-box-2');
             
-            if (asset.custodian_profile) {
+            // 👉 MAKE CUSTODIAN CLICKABLE IF A PROFILE EXISTS
+            if (asset.custodian_profile && asset.custodian_profile._id) {
                 const profile = asset.custodian_profile;
                 document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
+                
+                // Add hyperlink styles and icon
+                custodianNode.className = "text-sm font-semibold text-cyan-400 cursor-pointer hover:text-cyan-300 hover:underline transition-all flex items-center";
+                custodianNode.innerHTML = `${custodianLabel} <svg class="w-4 h-4 ml-1.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>`;
+                
+                // Add click event to swap modals
+                custodianNode.onclick = () => {
+                    closeModal('detail-modal');
+                    setTimeout(() => openUserModal(profile._id), 250);
+                };
+
                 box1.classList.remove('hidden'); box2.classList.remove('hidden');
                 document.getElementById('modal-extra-label-1').innerText = "Google MFA state";
                 document.getElementById('modal-extra-val-1').innerText = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
                 document.getElementById('modal-extra-label-2').innerText = "Google Connected Applications";
                 document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Apps Associated`;
             } else {
+                // Remove hyperlink styles if unassigned
+                custodianNode.className = "text-sm font-semibold text-emerald-400";
+                custodianNode.innerText = custodianLabel;
+                custodianNode.onclick = null;
+
                 if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
                     box1.classList.remove('hidden'); box2.classList.remove('hidden');
                     document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
@@ -458,12 +468,24 @@
             setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
         }
 
-        // --- NEW: USER PROFILE MODAL LOGIC ---
+        // --- USER PROFILE MODAL (UPGRADED TO FETCH MISSING USERS) ---
         async function openUserModal(userId) {
-            const user = activeUsersCache.find(u => u._id === userId);
-            if (!user) return;
+            let user = activeUsersCache.find(u => u._id === userId);
+            
+            // 👉 If user isn't in local cache (because we clicked from Hardware Tab), fetch them instantly!
+            if (!user) {
+                try {
+                    const res = await fetch(`/api/v1/users/${encodeURIComponent(userId)}`);
+                    const payload = await res.json();
+                    if (payload.success) user = payload.data;
+                } catch (e) { console.error("Dynamic user fetch failed:", e); }
+            }
 
-            // Populate Core User Info
+            if (!user) {
+                alert("Directory profile data could not be found for this user.");
+                return;
+            }
+
             document.getElementById('user-modal-title').innerText = user._id;
             document.getElementById('u-modal-domain').innerText = user.domain || 'N/A';
             
@@ -473,13 +495,11 @@
             
             document.getElementById('u-modal-sync').innerText = user.last_sync_timestamp ? new Date(user.last_sync_timestamp).toLocaleString() : 'N/A';
             
-            // Prefer Last Login, fall back to Last Password Reset
             let loginStr = 'Unknown';
             if (user.last_login && user.last_login !== 'Unknown') loginStr = new Date(user.last_login).toLocaleString();
             else if (user.last_password_reset && user.last_password_reset !== 'Unknown') loginStr = `Reset on ${new Date(user.last_password_reset).toLocaleString()}`;
             document.getElementById('u-modal-login').innerText = loginStr;
 
-            // Show Modal and trigger loading states
             const targetModal = document.getElementById('user-modal');
             targetModal.classList.remove('hidden');
             setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
@@ -492,18 +512,16 @@
             appsList.innerHTML = '';
 
             try {
-                // 👉 1. Fetch Assigned Devices
+                // Fetch Assigned Devices
                 const devRes = await fetch(`/api/v1/users/${encodeURIComponent(userId)}/devices`);
                 const devPayload = await devRes.json();
                 document.getElementById('u-modal-devices-loading').style.display = 'none';
 
                 if (devPayload.success && devPayload.data.length > 0) {
                     devPayload.data.forEach(device => {
-                        // Secret trick: inject fetched devices into our active hardware cache so the device modal can open them seamlessly!
                         if (!activeHardwareCache.find(a => a._id === device._id)) activeHardwareCache.push(device);
-                        
                         devicesList.innerHTML += `
-                            <li onclick="closeModal('user-modal'); setTimeout(() => openDeviceModal('${device._id}'), 200);" 
+                            <li onclick="closeModal('user-modal'); setTimeout(() => openDeviceModal('${device._id}'), 250);" 
                                 class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
                                 <div>
                                     <span class="block text-sm font-bold text-cyan-400 group-hover:text-cyan-300">${device.descriptive_name || 'Unnamed Device'}</span>
@@ -514,10 +532,10 @@
                         `;
                     });
                 } else {
-                    devicesList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No hardware hardware assigned to this profile.</li>`;
+                    devicesList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No hardware assigned to this profile.</li>`;
                 }
 
-                // 👉 2. Fetch Assigned Applications
+                // Fetch Assigned Applications
                 const appRes = await fetch(`/api/v1/users/${encodeURIComponent(userId)}/apps`);
                 const appPayload = await appRes.json();
                 document.getElementById('u-modal-apps-loading').style.display = 'none';
@@ -538,7 +556,6 @@
                 } else {
                     appsList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No enterprise software linked to this profile.</li>`;
                 }
-
             } catch (e) {
                 console.error("Failed to load user sub-resources", e);
                 document.getElementById('u-modal-devices-loading').innerText = "Connection error while loading devices.";
@@ -546,7 +563,6 @@
             }
         }
 
-        // Shared Modal Closer
         function closeModal(modalId) {
             const tm = document.getElementById(modalId);
             tm.firstElementChild.className = "glass-card w-full max-w-[2xl] md:max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150";
