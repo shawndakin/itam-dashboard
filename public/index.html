@@ -82,13 +82,24 @@
                     </div>
                 </div>
 
-                <div id="users-subfilters" class="items-center space-x-2" style="display: none;">
-                    <label for="role-filter" class="text-xs text-slate-400 uppercase font-semibold">Role:</label>
-                    <select id="role-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
-                        <option value="All">All Directory Roles</option>
-                        <option value="Staff">Staff Only</option>
-                        <option value="Student">Students Only</option>
-                    </select>
+                <div id="users-subfilters" class="items-center space-x-4" style="display: none;">
+                    <div class="flex items-center space-x-2">
+                        <label for="role-filter" class="text-xs text-slate-400 uppercase font-semibold">Role:</label>
+                        <select id="role-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
+                            <option value="All">All Directory Roles</option>
+                            <option value="Staff">Staff Only</option>
+                            <option value="Student">Students Only</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <label for="mfa-filter" class="text-xs text-slate-400 uppercase font-semibold">MFA State:</label>
+                        <select id="mfa-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
+                            <option value="All">All Security States</option>
+                            <option value="Active">🟢 Enforced (Active)</option>
+                            <option value="Disabled">🔴 Vulnerable (Disabled)</option>
+                        </select>
+                    </div>
                 </div>
             </div>
         </div>
@@ -208,7 +219,6 @@
             const hwFilters = document.getElementById('hardware-subfilters');
             const userFilters = document.getElementById('users-subfilters');
 
-            // Explicit DOM style rules to fix Tailwind compilation clash
             if (currentTab === 'hardware') {
                 hwFilters.style.display = 'flex';
                 userFilters.style.display = 'none';
@@ -270,7 +280,6 @@
                         tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">No matching assets found.</td></tr>` : '';
                         
                         payload.data.forEach(item => {
-                            // STRICT Data Type conversions to prevent JS halting
                             let rawCustodian = String(item.asset_custodian || 'Unassigned');
                             let custodian = rawCustodian.includes('@') ? rawCustodian.split('@')[0].split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : rawCustodian;
                             let rawSerial = String(item.serial_number || 'Unknown');
@@ -291,7 +300,9 @@
                 } 
                 else if (currentTab === 'users') {
                     const selectedRole = document.getElementById('role-filter').value;
-                    let url = `/api/v1/users?page=${currentPage}&limit=15&role=${selectedRole}`;
+                    const selectedMfa = document.getElementById('mfa-filter').value;
+                    
+                    let url = `/api/v1/users?page=${currentPage}&limit=15&role=${selectedRole}&mfa=${selectedMfa}`;
                     if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
                     const res = await fetch(url);

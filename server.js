@@ -115,7 +115,7 @@ app.get('/api/v1/assets', async (req, res) => {
     }
 });
 
-// --- ENDPOINT: TABS -> USER DIRECTORY STREAM (👉 UPGRADED WITH ROLE FILTER) ---
+// --- ENDPOINT: TABS -> USER DIRECTORY STREAM ---
 app.get('/api/v1/users', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -126,7 +126,12 @@ app.get('/api/v1/users', async (req, res) => {
         
         // Dynamic Role filtering handler
         if (req.query.role && req.query.role !== 'All') {
-            query.role = req.query.role; // Matches exactly "Staff" or "Student"
+            query.role = req.query.role; 
+        }
+
+        // Dynamic MFA filtering handler
+        if (req.query.mfa && req.query.mfa !== 'All') {
+            query.mfa_active = req.query.mfa === 'Active'; 
         }
         
         if (req.query.search) {
