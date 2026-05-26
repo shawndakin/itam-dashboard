@@ -63,7 +63,7 @@
                             <option value="Chromebook">Chromebooks</option>
                             <option value="Apple Device">Apple Devices</option>
                             <option value="VoIP Phone">VoIP Phones</option>
-                            <option value="Conference Phone">Conference Phones</option>
+                            <option value="Conference Phone">Conference Phone</option>
                             <option value="Access Point">Access Points</option>
                             <option value="Network Switch">Network Switches</option>
                             <option value="Verkada Camera">Security Cameras</option>
@@ -379,9 +379,7 @@
                         renderPaginationInfo(payload.pagination);
                     }
                 }
-            } catch (err) { 
-                console.error("Refresh sequence halted:", err); 
-            }
+            } catch (err) { console.error("Refresh sequence halted:", err); }
         }
 
         function renderPaginationInfo(pagination) {
@@ -391,6 +389,12 @@
             document.getElementById('pagination-info').innerText = `Showing ${start} to ${end} of ${pagination.total.toLocaleString()} entries`;
             document.getElementById('prev-btn').disabled = currentPage === 1;
             document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
+        }
+
+        // 👉 DEDICATED HELPER TO JUMP BETWEEN MODALS SAFELY
+        function jumpToUser(userId) {
+            closeModal('detail-modal');
+            setTimeout(() => { openUserModal(userId); }, 250);
         }
 
         // --- HARDWARE MODAL WITH CROSS-LINKING TO USER ---
@@ -422,31 +426,21 @@
             const box1 = document.getElementById('modal-extra-box-1');
             const box2 = document.getElementById('modal-extra-box-2');
             
-            // 👉 MAKE CUSTODIAN CLICKABLE IF A PROFILE EXISTS
+            // 👉 INJECTING BULLETPROOF 'onclick' HTML ATTRIBUTE
             if (asset.custodian_profile && asset.custodian_profile._id) {
                 const profile = asset.custodian_profile;
                 document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
                 
-                // Add hyperlink styles and icon
-                custodianNode.className = "text-sm font-semibold text-cyan-400 cursor-pointer hover:text-cyan-300 hover:underline transition-all flex items-center";
-                custodianNode.innerHTML = `${custodianLabel} <svg class="w-4 h-4 ml-1.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>`;
+                custodianNode.innerHTML = `<span onclick="jumpToUser('${profile._id}')" class="text-sm font-semibold text-cyan-400 cursor-pointer hover:text-cyan-300 hover:underline transition-all flex items-center">${custodianLabel} <svg class="w-4 h-4 ml-1.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></span>`;
                 
-                // Add click event to swap modals
-                custodianNode.onclick = () => {
-                    closeModal('detail-modal');
-                    setTimeout(() => openUserModal(profile._id), 250);
-                };
-
                 box1.classList.remove('hidden'); box2.classList.remove('hidden');
                 document.getElementById('modal-extra-label-1').innerText = "Google MFA state";
                 document.getElementById('modal-extra-val-1').innerText = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
                 document.getElementById('modal-extra-label-2').innerText = "Google Connected Applications";
                 document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Apps Associated`;
             } else {
-                // Remove hyperlink styles if unassigned
                 custodianNode.className = "text-sm font-semibold text-emerald-400";
-                custodianNode.innerText = custodianLabel;
-                custodianNode.onclick = null;
+                custodianNode.innerHTML = `<span>${custodianLabel}</span>`;
 
                 if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
                     box1.classList.remove('hidden'); box2.classList.remove('hidden');
@@ -468,11 +462,10 @@
             setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
         }
 
-        // --- USER PROFILE MODAL (UPGRADED TO FETCH MISSING USERS) ---
+        // --- USER PROFILE MODAL ---
         async function openUserModal(userId) {
             let user = activeUsersCache.find(u => u._id === userId);
             
-            // 👉 If user isn't in local cache (because we clicked from Hardware Tab), fetch them instantly!
             if (!user) {
                 try {
                     const res = await fetch(`/api/v1/users/${encodeURIComponent(userId)}`);
@@ -512,7 +505,6 @@
             appsList.innerHTML = '';
 
             try {
-                // Fetch Assigned Devices
                 const devRes = await fetch(`/api/v1/users/${encodeURIComponent(userId)}/devices`);
                 const devPayload = await devRes.json();
                 document.getElementById('u-modal-devices-loading').style.display = 'none';
@@ -535,7 +527,6 @@
                     devicesList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No hardware assigned to this profile.</li>`;
                 }
 
-                // Fetch Assigned Applications
                 const appRes = await fetch(`/api/v1/users/${encodeURIComponent(userId)}/apps`);
                 const appPayload = await appRes.json();
                 document.getElementById('u-modal-apps-loading').style.display = 'none';

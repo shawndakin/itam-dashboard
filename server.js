@@ -154,7 +154,10 @@ app.get('/api/v1/users/:id/devices', async (req, res) => {
                     }
                 }
             },
-            { $match: { normalized_lookup_emails: targetUser } }
+            { $match: { normalized_lookup_emails: targetUser } },
+            // Included the lookup so jumping back to the user works infinitely
+            { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
+            { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } }
         ];
 
         const data = await db.collection('assets').aggregate(pipeline).toArray();
