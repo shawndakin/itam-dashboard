@@ -46,7 +46,6 @@
     </div>
 
     <div class="glass-card rounded-xl shadow-2xl overflow-hidden">
-        
         <div class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
             <div class="relative w-full sm:w-80">
                 <input type="text" id="global-search" placeholder="Search data grid stream..." class="bg-slate-700 text-slate-200 text-sm rounded-md pl-3 pr-10 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all w-full" oninput="resetPaginationAndRefresh()">
@@ -70,7 +69,6 @@
                             <option value="Verkada Camera">Security Cameras</option>
                         </select>
                     </div>
-
                     <div class="flex items-center space-x-2">
                         <label for="limit-filter" class="text-xs text-slate-400 uppercase font-semibold">Rows:</label>
                         <select id="limit-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
@@ -91,7 +89,6 @@
                             <option value="Student">Students Only</option>
                         </select>
                     </div>
-
                     <div class="flex items-center space-x-2">
                         <label for="mfa-filter" class="text-xs text-slate-400 uppercase font-semibold">MFA State:</label>
                         <select id="mfa-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
@@ -156,14 +153,14 @@
         </div>
     </div>
 
-    <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal()">
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('detail-modal')">
         <div class="glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
             <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
                 <div>
                     <h3 id="modal-title" class="text-xl font-bold text-cyan-400">Device Specifications</h3>
-                    <p id="modal-subtitle" class="text-xs text-slate-400 mt-1">Global Unified Telemetry Document</p>
+                    <p class="text-xs text-slate-400 mt-1">Global Unified Telemetry Document</p>
                 </div>
-                <button onclick="closeModal()" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                <button onclick="closeModal('detail-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
@@ -178,7 +175,6 @@
                         <div><span class="block text-xs text-slate-500">Network Sync Boundary</span><span id="modal-sync" class="text-sm text-slate-300">--</span></div>
                     </div>
                 </div>
-
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Hardware</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
@@ -189,7 +185,6 @@
                         <div class="col-span-2"><span class="block text-xs text-slate-500">Operating System</span><span id="modal-os" class="text-sm text-slate-200 font-medium">--</span></div>
                     </div>
                 </div>
-
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Device Custodian</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
@@ -200,7 +195,50 @@
                 </div>
             </div>
             <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
-                <button onclick="closeModal()" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Details</button>
+                <button onclick="closeModal('detail-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Details</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="user-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('user-modal')">
+        <div class="glass-card w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 id="user-modal-title" class="text-xl font-bold text-cyan-400">Directory Profile</h3>
+                    <p class="text-xs text-slate-400 mt-1">Google Workspace Account Telemetry</p>
+                </div>
+                <button onclick="closeModal('user-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Account Telemetry</h4>
+                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
+                        <div><span class="block text-xs text-slate-500">Organizational Domain</span><span id="u-modal-domain" class="text-sm font-mono text-slate-200">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Security Stance (MFA)</span><span id="u-modal-mfa" class="text-sm font-semibold">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Last Directory Sync</span><span id="u-modal-sync" class="text-sm text-slate-300">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Last Account Login / Reset</span><span id="u-modal-login" class="text-sm text-slate-300">--</span></div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Assigned Hardware Assets</h4>
+                        <div id="u-modal-devices-loading" class="text-xs text-slate-500 italic mb-2">Querying infrastructure...</div>
+                        <ul id="u-modal-devices-list" class="space-y-2"></ul>
+                    </div>
+
+                    <div>
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Connected Applications</h4>
+                        <div id="u-modal-apps-loading" class="text-xs text-slate-500 italic mb-2">Querying integrations...</div>
+                        <ul id="u-modal-apps-list" class="space-y-2"></ul>
+                    </div>
+                </div>
+            </div>
+            <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
+                <button onclick="closeModal('user-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Profile</button>
             </div>
         </div>
     </div>
@@ -210,6 +248,7 @@
         let currentPage = 1;
         let totalPages = 1;
         let activeHardwareCache = [];
+        let activeUsersCache = [];
 
         function switchTab(targetTab) {
             currentTab = targetTab;
@@ -219,16 +258,9 @@
             const hwFilters = document.getElementById('hardware-subfilters');
             const userFilters = document.getElementById('users-subfilters');
 
-            if (currentTab === 'hardware') {
-                hwFilters.style.display = 'flex';
-                userFilters.style.display = 'none';
-            } else if (currentTab === 'users') {
-                hwFilters.style.display = 'none';
-                userFilters.style.display = 'flex'; 
-            } else {
-                hwFilters.style.display = 'none';
-                userFilters.style.display = 'none';
-            }
+            if (currentTab === 'hardware') { hwFilters.style.display = 'flex'; userFilters.style.display = 'none'; }
+            else if (currentTab === 'users') { hwFilters.style.display = 'none'; userFilters.style.display = 'flex'; }
+            else { hwFilters.style.display = 'none'; userFilters.style.display = 'none'; }
 
             ['hardware', 'users', 'apps'].forEach(tab => {
                 const btn = document.getElementById(`tab-${tab}`);
@@ -249,7 +281,6 @@
 
         async function runRefresh() {
             try {
-                // Clear any prior error badges
                 document.getElementById('status-badge').innerText = "Pipeline Active";
                 document.getElementById('status-badge').className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
 
@@ -308,12 +339,14 @@
                     const res = await fetch(url);
                     const payload = await res.json();
                     if (payload.success && Array.isArray(payload.data)) {
+                        activeUsersCache = payload.data; // Cache users for the profile modal
                         const tbody = document.getElementById('table-users-body');
                         tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">No matching directory rows found.</td></tr>` : '';
                         
                         payload.data.forEach(user => {
+                            // 👉 ADDED CLICK HANDLER TO USER ROW
                             tbody.innerHTML += `
-                                <tr class="hover:bg-slate-700/30 transition-colors">
+                                <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-blue-400 transition-all duration-150" onclick="openUserModal('${user._id}')">
                                     <td class="p-4 font-semibold text-slate-200 select-all">${user._id}</td>
                                     <td class="p-4 text-slate-400 text-xs font-mono">${user.domain || 'N/A'}</td>
                                     <td class="p-4"><span class="px-2 py-0.5 rounded text-xs font-medium ${user.role==='Staff'?'bg-blue-500/10 text-blue-400':'bg-purple-500/10 text-purple-400'}">${user.role || 'User'}</span></td>
@@ -365,6 +398,7 @@
             document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
         }
 
+        // --- HARDWARE MODAL LOGIC ---
         function openDeviceModal(assetId) {
             const asset = activeHardwareCache.find(item => item._id === assetId);
             if (!asset) return;
@@ -379,7 +413,7 @@
             document.getElementById('modal-sync').innerText = asset.last_network_sync ? new Date(asset.last_network_sync).toLocaleString() : 'Never';
 
             let rawSerial = String(asset.serial_number || 'Unknown');
-            let displaySerial = (rawSerial.length !== 24 && rawSerial !== 'Unknown') ? rawSerial : 'Unknown (Awaiting Device Profile)';
+            let displaySerial = (rawSerial.length !== 24 && rawSerial !== 'Unknown') ? rawSerial : 'Unknown';
             
             document.getElementById('modal-sn').innerText = displaySerial;
             document.getElementById('modal-mac').innerText = asset.mac_address || 'N/A';
@@ -424,9 +458,97 @@
             setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
         }
 
-        function closeModal() {
-            const tm = document.getElementById('detail-modal');
-            tm.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150";
+        // --- NEW: USER PROFILE MODAL LOGIC ---
+        async function openUserModal(userId) {
+            const user = activeUsersCache.find(u => u._id === userId);
+            if (!user) return;
+
+            // Populate Core User Info
+            document.getElementById('user-modal-title').innerText = user._id;
+            document.getElementById('u-modal-domain').innerText = user.domain || 'N/A';
+            
+            const mfaNode = document.getElementById('u-modal-mfa');
+            mfaNode.innerText = user.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
+            mfaNode.className = user.mfa_active ? "text-sm font-semibold text-emerald-400" : "text-sm font-semibold text-red-400";
+            
+            document.getElementById('u-modal-sync').innerText = user.last_sync_timestamp ? new Date(user.last_sync_timestamp).toLocaleString() : 'N/A';
+            
+            // Prefer Last Login, fall back to Last Password Reset
+            let loginStr = 'Unknown';
+            if (user.last_login && user.last_login !== 'Unknown') loginStr = new Date(user.last_login).toLocaleString();
+            else if (user.last_password_reset && user.last_password_reset !== 'Unknown') loginStr = `Reset on ${new Date(user.last_password_reset).toLocaleString()}`;
+            document.getElementById('u-modal-login').innerText = loginStr;
+
+            // Show Modal and trigger loading states
+            const targetModal = document.getElementById('user-modal');
+            targetModal.classList.remove('hidden');
+            setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
+
+            const devicesList = document.getElementById('u-modal-devices-list');
+            const appsList = document.getElementById('u-modal-apps-list');
+            document.getElementById('u-modal-devices-loading').style.display = 'block';
+            document.getElementById('u-modal-apps-loading').style.display = 'block';
+            devicesList.innerHTML = '';
+            appsList.innerHTML = '';
+
+            try {
+                // 👉 1. Fetch Assigned Devices
+                const devRes = await fetch(`/api/v1/users/${encodeURIComponent(userId)}/devices`);
+                const devPayload = await devRes.json();
+                document.getElementById('u-modal-devices-loading').style.display = 'none';
+
+                if (devPayload.success && devPayload.data.length > 0) {
+                    devPayload.data.forEach(device => {
+                        // Secret trick: inject fetched devices into our active hardware cache so the device modal can open them seamlessly!
+                        if (!activeHardwareCache.find(a => a._id === device._id)) activeHardwareCache.push(device);
+                        
+                        devicesList.innerHTML += `
+                            <li onclick="closeModal('user-modal'); setTimeout(() => openDeviceModal('${device._id}'), 200);" 
+                                class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
+                                <div>
+                                    <span class="block text-sm font-bold text-cyan-400 group-hover:text-cyan-300">${device.descriptive_name || 'Unnamed Device'}</span>
+                                    <span class="block text-xs text-slate-400">${device.asset_type || 'Unknown Type'} • S/N: ${(device.serial_number && device.serial_number.length !== 24) ? device.serial_number : 'N/A'}</span>
+                                </div>
+                                <svg class="w-4 h-4 text-slate-500 group-hover:text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                            </li>
+                        `;
+                    });
+                } else {
+                    devicesList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No hardware hardware assigned to this profile.</li>`;
+                }
+
+                // 👉 2. Fetch Assigned Applications
+                const appRes = await fetch(`/api/v1/users/${encodeURIComponent(userId)}/apps`);
+                const appPayload = await appRes.json();
+                document.getElementById('u-modal-apps-loading').style.display = 'none';
+
+                if (appPayload.success && appPayload.data.length > 0) {
+                    appPayload.data.forEach(app => {
+                        appsList.innerHTML += `
+                            <li onclick="alert('Software Asset View: ${app.app_name || app.name}')" 
+                                class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
+                                <div>
+                                    <span class="block text-sm font-bold text-emerald-400 group-hover:text-emerald-300">${app.app_name || app.name || 'Unknown Software'}</span>
+                                    <span class="block text-xs text-slate-400">${app.vendor || 'Vendor'} • ${app.classification || 'Productivity'}</span>
+                                </div>
+                            </li>
+                        `;
+                    });
+                } else {
+                    appsList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No enterprise software linked to this profile.</li>`;
+                }
+
+            } catch (e) {
+                console.error("Failed to load user sub-resources", e);
+                document.getElementById('u-modal-devices-loading').innerText = "Connection error while loading devices.";
+                document.getElementById('u-modal-apps-loading').innerText = "Connection error while loading applications.";
+            }
+        }
+
+        // Shared Modal Closer
+        function closeModal(modalId) {
+            const tm = document.getElementById(modalId);
+            tm.firstElementChild.className = "glass-card w-full max-w-[2xl] md:max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150";
             setTimeout(() => { tm.classList.add('hidden'); }, 150);
         }
 
