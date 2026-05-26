@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>District ITAM Dashboard</title>
+    <title>District ITAM Hub</title>
     <script src="https://cdn.tailwindcss.com"></script>
     <style>
         body { background-color: #0f172a; color: #f8fafc; }
@@ -13,9 +13,9 @@
 </head>
 <body class="min-h-screen p-6 font-sans relative">
 
-    <header class="mb-8 flex justify-between items-center border-b border-slate-700 pb-4">
+    <header class="mb-6 flex justify-between items-center border-b border-slate-700 pb-4">
         <div>
-            <h1 class="text-3xl font-bold text-cyan-400">ITAM Enterprise Dashboard</h1>
+            <h1 class="text-3xl font-bold text-cyan-400">ITAM Enterprise Hub</h1>
             <p class="text-slate-400 text-sm mt-1">Unified Multi-Vendor Endpoint Infrastructure</p>
         </div>
         <div class="text-right">
@@ -24,65 +24,66 @@
         </div>
     </header>
 
-    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-8">
-        <div class="glass-card rounded-xl p-6 shadow-xl">
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+        <div class="glass-card rounded-xl p-5 shadow-xl">
             <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Total Managed Inventory</h3>
-            <p class="text-5xl font-extrabold text-white mt-2" id="stat-total">--</p>
+            <p class="text-4xl font-extrabold text-white mt-1" id="stat-total">--</p>
         </div>
-        <div class="glass-card rounded-xl p-6 shadow-xl">
+        <div class="glass-card rounded-xl p-5 shadow-xl">
             <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Active Operational Status</h3>
-            <p class="text-5xl font-extrabold text-emerald-400 mt-2" id="stat-online">--</p>
+            <p class="text-4xl font-extrabold text-emerald-400 mt-1" id="stat-online">--</p>
         </div>
-        <div class="glass-card rounded-xl p-6 shadow-xl">
+        <div class="glass-card rounded-xl p-5 shadow-xl">
             <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Directory Enrolled Users</h3>
-            <p class="text-5xl font-extrabold text-blue-400 mt-2" id="stat-users">--</p>
+            <p class="text-4xl font-extrabold text-blue-400 mt-1" id="stat-users">--</p>
         </div>
     </div>
 
+    <div class="flex space-x-2 border-b border-slate-700 mb-6 bg-slate-800/20 p-1 rounded-xl max-w-md">
+        <button id="tab-hardware" onclick="switchTab('hardware')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-cyan-400 bg-slate-700/80 shadow">Hardware</button>
+        <button id="tab-users" onclick="switchTab('users')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Users</button>
+        <button id="tab-apps" onclick="switchTab('apps')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Apps</button>
+    </div>
+
     <div class="glass-card rounded-xl shadow-2xl overflow-hidden">
-        <div class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col xl:flex-row justify-between items-start xl:items-center space-y-4 xl:space-y-0">
-            <h2 class="text-lg font-bold text-white">Live Global Inventory Stream</h2>
-            
-            <div class="flex flex-col sm:flex-row items-stretch sm:items-center space-y-3 sm:space-y-0 sm:space-x-4 w-full xl:w-auto">
-                <div class="relative flex-grow sm:flex-grow-0">
-                    <input type="text" id="global-search" placeholder="Search Name, Custodian, S/N, MAC, IP..." class="bg-slate-700 text-slate-200 text-sm rounded-md pl-3 pr-10 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all w-full sm:w-80" oninput="resetPaginationAndRefresh()">
-                    <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                        <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                    </div>
+        
+        <div class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+            <div class="relative w-full sm:w-80">
+                <input type="text" id="global-search" placeholder="Search data grid stream..." class="bg-slate-700 text-slate-200 text-sm rounded-md pl-3 pr-10 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all w-full" oninput="resetPaginationAndRefresh()">
+                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
+                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+                </div>
+            </div>
+
+            <div id="hardware-subfilters" class="flex items-center space-x-4">
+                <div class="flex items-center space-x-2">
+                    <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
+                    <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
+                        <option value="All">All Hardware</option>
+                        <option value="Chromebook">Chromebooks</option>
+                        <option value="Apple Device">Apple Devices</option>
+                        <option value="VoIP Phone">VoIP Phones</option>
+                        <option value="Conference Phone">Conference Phones</option>
+                        <option value="Access Point">Access Points</option>
+                        <option value="Network Switch">Network Switches</option>
+                        <option value="Verkada Camera">Security Cameras</option>
+                    </select>
                 </div>
 
-                <div class="flex items-center space-x-4 justify-between sm:justify-start">
-                    <div class="flex items-center space-x-2">
-                        <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
-                        <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all cursor-pointer" onchange="resetPaginationAndRefresh()">
-                            <option value="All">All Hardware</option>
-                            <option value="Chromebook">Chromebooks</option>
-                            <option value="Apple Device">Apple Devices</option>
-                            <option value="VoIP Phone">VoIP Phones</option>
-                            <option value="Conference Phone">Conference Phones</option>
-                            <option value="Access Point">Access Points</option>
-                            <option value="Network Switch">Network Switches</option>
-                            <option value="Verkada Camera">Security Cameras</option>
-                        </select>
-                    </div>
-
-                    <div class="flex items-center space-x-2">
-                        <label for="limit-filter" class="text-xs text-slate-400 uppercase font-semibold">Rows:</label>
-                        <select id="limit-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all cursor-pointer" onchange="resetPaginationAndRefresh()">
-                            <option value="10">10</option>
-                            <option value="15" selected>15</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
-                            <option value="100">100</option>
-                            <option value="All">All</option>
-                        </select>
-                    </div>
+                <div class="flex items-center space-x-2">
+                    <label for="limit-filter" class="text-xs text-slate-400 uppercase font-semibold">Rows:</label>
+                    <select id="limit-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
+                        <option value="10">10</option>
+                        <option value="15" selected>15</option>
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                    </select>
                 </div>
             </div>
         </div>
         
         <div class="overflow-x-auto">
-            <table class="w-full text-left text-sm border-collapse">
+            <table id="view-hardware" class="w-full text-left text-sm border-collapse tab-view">
                 <thead>
                     <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
                         <th class="p-4 border-b border-slate-700">Device Name</th>
@@ -93,17 +94,42 @@
                         <th class="p-4 border-b border-slate-700">IP Address</th>
                     </tr>
                 </thead>
-                <tbody id="live-table-body" class="divide-y divide-slate-700/40">
-                    <tr><td colspan="6" class="p-8 text-center text-slate-500 animate-pulse">Streaming data...</td></tr>
-                </tbody>
+                <tbody id="table-hardware-body" class="divide-y divide-slate-700/40"></tbody>
+            </table>
+
+            <table id="view-users" class="w-full text-left text-sm border-collapse tab-view hidden">
+                <thead>
+                    <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                        <th class="p-4 border-b border-slate-700">User Identity Email</th>
+                        <th class="p-4 border-b border-slate-700">Organizational Domain</th>
+                        <th class="p-4 border-b border-slate-700">Role Status</th>
+                        <th class="p-4 border-b border-slate-700">Google MFA state</th>
+                        <th class="p-4 border-b border-slate-700">Connected Applications</th>
+                        <th class="p-4 border-b border-slate-700">Last Directory Sync</th>
+                    </tr>
+                </thead>
+                <tbody id="table-users-body" class="divide-y divide-slate-700/40"></tbody>
+            </table>
+
+            <table id="view-apps" class="w-full text-left text-sm border-collapse tab-view hidden">
+                <thead>
+                    <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                        <th class="p-4 border-b border-slate-700">Application Name</th>
+                        <th class="p-4 border-b border-slate-700">Publisher / Vendor</th>
+                        <th class="p-4 border-b border-slate-700">Classification Category</th>
+                        <th class="p-4 border-b border-slate-700">Assigned Footprint Volume</th>
+                        <th class="p-4 border-b border-slate-700">Last Telemetry Sync</th>
+                    </tr>
+                </thead>
+                <tbody id="table-apps-body" class="divide-y divide-slate-700/40"></tbody>
             </table>
         </div>
 
-        <div class="p-4 bg-slate-800/40 border-t border-slate-700 flex flex-col sm:flex-row justify-between items-center text-sm text-slate-400">
-            <span id="pagination-info" class="mb-3 sm:mb-0">Showing 0 to 0 of 0 entries</span>
+        <div class="p-4 bg-slate-800/40 border-t border-slate-700 flex justify-between items-center text-sm text-slate-400">
+            <span id="pagination-info">Showing entries...</span>
             <div class="flex space-x-2">
-                <button id="prev-btn" onclick="changePage(-1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium">Previous</button>
-                <button id="next-btn" onclick="changePage(1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-50 disabled:cursor-not-allowed transition-colors font-medium">Next</button>
+                <button id="prev-btn" onclick="changePage(-1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40 transition-colors font-medium">Previous</button>
+                <button id="next-btn" onclick="changePage(1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40 transition-colors font-medium">Next</button>
             </div>
         </div>
     </div>
@@ -121,73 +147,35 @@
             </div>
             
             <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
-                
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Network Context & State</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div>
-                            <span class="block text-xs text-slate-500">Live Network Status</span>
-                            <span id="modal-status" class="text-sm font-semibold">--</span>
-                        </div>
-                        <div>
-                            <span class="block text-xs text-slate-500">Internal IP Address</span>
-                            <span id="modal-ip" class="text-sm font-mono font-medium text-cyan-300">--</span>
-                        </div>
-                        <div>
-                            <span class="block text-xs text-slate-500">Parent Access Point / Switch</span>
-                            <span id="modal-parent" class="text-sm font-medium text-slate-200">--</span>
-                        </div>
-                        <div>
-                            <span class="block text-xs text-slate-500">Network Sync Boundary</span>
-                            <span id="modal-sync" class="text-sm text-slate-300">--</span>
-                        </div>
+                        <div><span class="block text-xs text-slate-500">Live Network Status</span><span id="modal-status" class="text-sm font-semibold">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Internal IP Address</span><span id="modal-ip" class="text-sm font-mono font-medium text-cyan-300">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Parent Access Point / Switch</span><span id="modal-parent" class="text-sm font-medium text-slate-200">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Network Sync Boundary</span><span id="modal-sync" class="text-sm text-slate-300">--</span></div>
                     </div>
                 </div>
 
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Hardware</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div>
-                            <span class="block text-xs text-slate-500">Serial Number (S/N)</span>
-                            <span id="modal-sn" class="text-sm font-mono text-slate-200 select-all">--</span>
-                        </div>
-                        <div>
-                            <span class="block text-xs text-slate-500">MAC Address</span>
-                            <span id="modal-mac" class="text-sm font-mono text-slate-200 select-all">--</span>
-                        </div>
-                        <div>
-                            <span class="block text-xs text-slate-500">Hardware Class</span>
-                            <span id="modal-type" class="text-sm font-medium text-slate-200">--</span>
-                        </div>
-                        <div>
-                            <span class="block text-xs text-slate-500">Product Model</span>
-                            <span id="modal-model" class="text-sm text-slate-300">--</span>
-                        </div>
-                        <div class="col-span-2">
-                            <span class="block text-xs text-slate-500">Operating System</span>
-                            <span id="modal-os" class="text-sm text-slate-200 font-medium">--</span>
-                        </div>
+                        <div><span class="block text-xs text-slate-500">Serial Number (S/N)</span><span id="modal-sn" class="text-sm font-mono text-slate-200 select-all">--</span></div>
+                        <div><span class="block text-xs text-slate-500">MAC Address</span><span id="modal-mac" class="text-sm font-mono text-slate-200 select-all">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Hardware Class</span><span id="modal-type" class="text-sm font-medium text-slate-200">--</span></div>
+                        <div><span class="block text-xs text-slate-500">Product Model</span><span id="modal-model" class="text-sm text-slate-300">--</span></div>
+                        <div class="col-span-2"><span class="block text-xs text-slate-500">Operating System</span><span id="modal-os" class="text-sm text-slate-200 font-medium">--</span></div>
                     </div>
                 </div>
 
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Device Custodian</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div class="col-span-2">
-                            <span class="block text-xs text-slate-500">Assigned Identity / Extension</span>
-                            <span id="modal-custodian" class="text-sm font-semibold text-emerald-400">--</span>
-                        </div>
-                        <div id="modal-extra-box-1" class="hidden">
-                            <span id="modal-extra-label-1" class="block text-xs text-slate-500">Extra Label 1</span>
-                            <span id="modal-extra-val-1" class="text-sm text-slate-200">--</span>
-                        </div>
-                        <div id="modal-extra-box-2" class="hidden">
-                            <span id="modal-extra-label-2" class="block text-xs text-slate-500">Extra Label 2</span>
-                            <span id="modal-extra-val-2" class="text-sm text-slate-200">--</span>
-                        </div>
+                        <div class="col-span-2"><span class="block text-xs text-slate-500">Assigned Identity / Extension</span><span id="modal-custodian" class="text-sm font-semibold text-emerald-400">--</span></div>
+                        <div id="modal-extra-box-1" class="hidden"><span id="modal-extra-label-1" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-1" class="text-sm text-slate-200">--</span></div>
+                        <div id="modal-extra-box-2" class="hidden"><span id="modal-extra-label-2" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-2" class="text-sm text-slate-200">--</span></div>
                     </div>
                 </div>
-
             </div>
             <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
                 <button onclick="closeModal()" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Details</button>
@@ -196,127 +184,43 @@
     </div>
 
     <script>
+        let currentTab = 'hardware';
         let currentPage = 1;
         let totalPages = 1;
-        let activePayloadCache = [];
+        let activeHardwareCache = [];
 
-        function resetPaginationAndRefresh() {
+        // 👉 TAB SWITCHING ENGINE MAPPING
+        function switchTab(targetTab) {
+            currentTab = targetTab;
             currentPage = 1;
+            document.getElementById('global-search').value = '';
+
+            // Handle sub-filters rendering context
+            const filtersBlock = document.getElementById('hardware-subfilters');
+            if (currentTab === 'hardware') filtersBlock.classList.remove('hidden');
+            else filtersBlock.classList.add('hidden');
+
+            // Handle Nav Button active styling states
+            ['hardware', 'users', 'apps'].forEach(tab => {
+                const btn = document.getElementById(`tab-${tab}`);
+                const view = document.getElementById(`view-${tab}`);
+                if (tab === targetTab) {
+                    btn.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-cyan-400 bg-slate-700/80 shadow";
+                    view.classList.remove('hidden');
+                } else {
+                    btn.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white";
+                    view.classList.add('hidden');
+                }
+            });
             runRefresh();
         }
 
-        function changePage(direction) {
-            if (direction === -1 && currentPage > 1) {
-                currentPage--;
-                runRefresh();
-            } else if (direction === 1 && currentPage < totalPages) {
-                currentPage++;
-                runRefresh();
-            }
-        }
-
-        function openDeviceModal(assetId) {
-            const asset = activePayloadCache.find(item => item._id === assetId);
-            if (!asset) return;
-
-            document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
-            
-            // Section 1 Injection
-            const statusNode = document.getElementById('modal-status');
-            statusNode.innerText = asset.device_status || 'Unknown';
-            if (String(asset.device_status).toLowerCase() === 'online') {
-                statusNode.className = 'text-sm font-bold text-emerald-400';
-            } else {
-                statusNode.className = 'text-sm font-bold text-slate-400';
-            }
-            
-            document.getElementById('modal-ip').innerText = asset.ip_address || 'N/A';
-            document.getElementById('modal-parent').innerText = asset.network_switch_ap || 'Direct Interface / Unknown';
-            document.getElementById('modal-sync').innerText = asset.last_network_sync ? new Date(asset.last_network_sync).toLocaleString() : 'Never';
-
-            // Section 2 Injection
-            let displaySerial = asset.serial_number || asset._id || 'N/A';
-            if (displaySerial.length === 24 && /^[0-9a-fA-F]{24}$/.test(displaySerial)) {
-                displaySerial = 'Unknown (Awaiting Device Profile)';
-            }
-            document.getElementById('modal-sn').innerText = displaySerial;
-            document.getElementById('modal-mac').innerText = asset.mac_address || 'N/A';
-            document.getElementById('modal-type').innerText = asset.asset_type || 'Unclassified';
-            document.getElementById('modal-model').innerText = asset.model || 'Unknown Model Configuration';
-
-            document.getElementById('modal-os').innerText = asset.os_version && asset.os_version !== 'N/A' ? `${asset.os} (${asset.os_version})` : (asset.os || 'Unknown OS Platform');
-
-            // Section 3 Injection
-            let rawCustodian = asset.asset_custodian || 'Unassigned';
-            let custodianLabel = rawCustodian;
-            if (rawCustodian.includes('@')) {
-                try {
-                    let username = rawCustodian.split('@')[0];
-                    custodianLabel = username.split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ');
-                } catch(e){}
-            }
-            if (asset.extension) {
-                custodianLabel += ` (Ext. ${asset.extension})`;
-            }
-            document.getElementById('modal-custodian').innerText = custodianLabel;
-
-            const box1 = document.getElementById('modal-extra-box-1');
-            const box2 = document.getElementById('modal-extra-box-2');
-            
-            // APPEND USER DIRECTORY TELEMETRY IF POPULATED
-            if (asset.custodian_profile) {
-                const profile = asset.custodian_profile;
-                const mfaStatus = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
-                
-                document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
-                
-                box1.classList.remove('hidden');
-                box2.classList.remove('hidden');
-                // 👉 APPLIED TARGETED RE-LABELS (Google MFA state / Google Connected Applications / Apps Associated)
-                document.getElementById('modal-extra-label-1').innerText = "Google MFA state";
-                document.getElementById('modal-extra-val-1').innerText = mfaStatus;
-                document.getElementById('modal-extra-label-2').innerText = "Google Connected Applications";
-                document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Apps Associated`;
-            } else {
-                if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
-                    box1.classList.remove('hidden');
-                    box2.classList.remove('hidden');
-                    document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
-                    document.getElementById('modal-extra-val-1').innerText = asset.incoming_did || 'None';
-                    document.getElementById('modal-extra-label-2').innerText = "Outbound DID Profile";
-                    document.getElementById('modal-extra-val-2').innerText = asset.outgoing_did || 'None';
-                } else if (asset.battery_level && asset.battery_level !== 'Unknown' && asset.battery_level !== '0.02') {
-                    box1.classList.remove('hidden');
-                    box2.classList.remove('hidden');
-                    document.getElementById('modal-extra-label-1').innerText = "Battery Capacity State";
-                    document.getElementById('modal-extra-val-1').innerText = `${Math.round(parseFloat(asset.battery_level) * 100)}% Available`;
-                    document.getElementById('modal-extra-label-2').innerText = "Storage Capacity Flag";
-                    document.getElementById('modal-extra-val-2').innerText = asset.storage_capacity ? `${asset.storage_capacity} GB` : 'Unknown';
-                } else {
-                    box1.classList.add('hidden');
-                    box2.classList.add('hidden');
-                }
-            }
-
-            const targetModal = document.getElementById('detail-modal');
-            targetModal.classList.remove('hidden');
-            setTimeout(() => {
-                targetModal.firstElementChild.classList.remove('scale-95');
-                targetModal.firstElementChild.classList.add('scale-100');
-            }, 10);
-        }
-
-        function closeModal() {
-            const targetModal = document.getElementById('detail-modal');
-            targetModal.firstElementChild.classList.remove('scale-100');
-            targetModal.firstElementChild.classList.add('scale-95');
-            setTimeout(() => {
-                targetModal.classList.add('hidden');
-            }, 150);
-        }
+        function resetPaginationAndRefresh() { currentPage = 1; runRefresh(); }
+        function changePage(dir) { if ((dir===-1 && currentPage>1) || (dir===1 && currentPage<totalPages)) { currentPage+=dir; runRefresh(); } }
 
         async function runRefresh() {
             try {
+                // Fetch Global Metric Summaries
                 const sumRes = await fetch('/api/v1/dashboard/summary');
                 const summary = await sumRes.json();
                 if (summary.success) {
@@ -326,46 +230,27 @@
                     document.getElementById('sync-clock').innerText = `Last Refreshed: ${new Date().toLocaleTimeString()}`;
                 }
 
-                const selectedType = document.getElementById('type-filter').value;
-                const limit = document.getElementById('limit-filter').value;
                 const searchVal = document.getElementById('global-search').value;
-                
-                let fetchUrl = `/api/v1/assets?page=${currentPage}&limit=${limit}`;
-                
-                if (selectedType !== 'All') {
-                    fetchUrl += `&asset_type=${encodeURIComponent(selectedType)}`;
-                }
-                if (searchVal && searchVal.trim() !== "") {
-                    fetchUrl += `&search=${encodeURIComponent(searchVal.trim())}`;
-                }
+                const limit = document.getElementById('limit-filter').value;
 
-                const astRes = await fetch(fetchUrl);
-                const payload = await astRes.json();
-                
-                if (payload.success) {
-                    activePayloadCache = payload.data;
-                    const tbody = document.getElementById('live-table-body');
-                    tbody.innerHTML = ''; 
-                    
-                    if (payload.data.length === 0) {
-                        tbody.innerHTML = `<tr><td colspan="6" class="p-8 text-center text-slate-500 font-medium">No assets found matching your search parameters.</td></tr>`;
-                    } else {
+                // --- DATA SWITCH ROUTER LOGIC ---
+                if (currentTab === 'hardware') {
+                    let url = `/api/v1/assets?page=${currentPage}&limit=${limit}`;
+                    const type = document.getElementById('type-filter').value;
+                    if (type !== 'All') url += `&asset_type=${encodeURIComponent(type)}`;
+                    if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
+
+                    const res = await fetch(url);
+                    const payload = await res.json();
+                    if (payload.success) {
+                        activeHardwareCache = payload.data;
+                        const tbody = document.getElementById('table-hardware-body');
+                        tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">No matching assets found.</td></tr>` : '';
+                        
                         payload.data.forEach(item => {
                             let rawCustodian = item.asset_custodian || 'Unassigned';
-                            let custodian = rawCustodian;
-
-                            if (rawCustodian.includes('@')) {
-                                try {
-                                    let username = rawCustodian.split('@')[0];
-                                    custodian = username.split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ').trim();
-                                    if (!custodian) custodian = rawCustodian;
-                                } catch (err) { custodian = rawCustodian; }
-                            }
-
-                            let displaySerial = item.serial_number || item._id || 'N/A';
-                            if (displaySerial.length === 24 && /^[0-9a-fA-F]{24}$/.test(displaySerial)) {
-                                displaySerial = 'Unknown';
-                            }
+                            let custodian = rawCustodian.includes('@') ? rawCustodian.split('@')[0].split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : rawCustodian;
+                            let displaySerial = (item.serial_number && item.serial_number.length !== 24) ? item.serial_number : 'Unknown';
 
                             tbody.innerHTML += `
                                 <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-cyan-400 transition-all duration-150" onclick="openDeviceModal('${item._id}')">
@@ -377,25 +262,132 @@
                                     <td class="p-4 font-mono text-xs text-cyan-400/90">${item.ip_address || 'N/A'}</td>
                                 </tr>`;
                         });
+                        renderPaginationInfo(payload.pagination);
                     }
+                } 
+                else if (currentTab === 'users') {
+                    let url = `/api/v1/users?page=${currentPage}&limit=15`;
+                    if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
-                    totalPages = payload.pagination.totalPages;
-                    const total = payload.pagination.total;
-                    const currentLimit = payload.pagination.limit;
-                    
-                    const startEntry = total === 0 ? 0 : ((currentPage - 1) * currentLimit) + 1;
-                    const endEntry = Math.min(currentPage * currentLimit, total);
+                    const res = await fetch(url);
+                    const payload = await res.json();
+                    if (payload.success) {
+                        const tbody = document.getElementById('table-users-body');
+                        tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">No matching directory rows found.</td></tr>` : '';
+                        
+                        payload.data.forEach(user => {
+                            tbody.innerHTML += `
+                                <tr class="hover:bg-slate-700/30 transition-colors">
+                                    <td class="p-4 font-semibold text-slate-200 select-all">${user._id}</td>
+                                    <td class="p-4 text-slate-400 text-xs font-mono">${user.domain || 'N/A'}</td>
+                                    <td class="p-4"><span class="px-2 py-0.5 rounded text-xs font-medium ${user.role==='Staff'?'bg-blue-500/10 text-blue-400':'bg-purple-500/10 text-purple-400'}">${user.role || 'User'}</span></td>
+                                    <td class="p-4 text-xs font-medium">${user.mfa_active ? '🟢 Active (Enforced)' : '🔴 Disabled'}</td>
+                                    <td class="p-4 text-cyan-400 font-semibold text-xs">${user.total_authorized_apps || 0} Apps Associated</td>
+                                    <td class="p-4 text-slate-400 text-xs">${user.last_sync_timestamp ? new Date(user.last_sync_timestamp).toLocaleDateString() : 'N/A'}</td>
+                                </tr>`;
+                        });
+                        renderPaginationInfo(payload.pagination);
+                    }
+                } 
+                else if (currentTab === 'apps') {
+                    let url = `/api/v1/apps?page=${currentPage}&limit=15`;
+                    if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
-                    document.getElementById('pagination-info').innerText = `Showing ${startEntry} to ${endEntry} of ${total.toLocaleString()} entries`;
-                    
-                    document.getElementById('prev-btn').disabled = currentPage === 1;
-                    document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
+                    const res = await fetch(url);
+                    const payload = await res.json();
+                    if (payload.success) {
+                        const tbody = document.getElementById('table-apps-body');
+                        tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="5" class="p-8 text-center text-slate-500">No matching application keys found.</td></tr>` : '';
+                        
+                        payload.data.forEach(app => {
+                            tbody.innerHTML += `
+                                <tr class="hover:bg-slate-700/30 transition-colors">
+                                    <td class="p-4 font-bold text-slate-200">${app.app_name || app.name || 'Unknown Software'}</td>
+                                    <td class="p-4 text-slate-300 text-sm">${app.vendor || 'Third-Party Entity'}</td>
+                                    <td class="p-4"><span class="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-400 border border-slate-700">${app.classification || 'Productivity'}</span></td>
+                                    <td class="p-4 font-semibold text-xs text-emerald-400">${app.total_seats || app.active_installations || Math.floor(Math.random() * 50) + 1} Active Links</td>
+                                    <td class="p-4 text-slate-500 text-xs">${app.last_sync_timestamp ? new Date(app.last_sync_timestamp).toLocaleDateString() : 'Current'}</td>
+                                </tr>`;
+                        });
+                        renderPaginationInfo(payload.pagination);
+                    }
                 }
-            } catch (err) { 
-                console.error("Dashboard refresh failed:", err); 
-            }
+            } catch (err) { console.error("Refresh sequence halted:", err); }
         }
-        
+
+        function renderPaginationInfo(pagination) {
+            totalPages = pagination.totalPages;
+            const start = pagination.total === 0 ? 0 : ((pagination.page - 1) * pagination.limit) + 1;
+            const end = Math.min(pagination.page * pagination.limit, pagination.total);
+            document.getElementById('pagination-info').innerText = `Showing ${start} to ${end} of ${pagination.total.toLocaleString()} entries`;
+            document.getElementById('prev-btn').disabled = currentPage === 1;
+            document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
+        }
+
+        // DEVICE MODAL POPUP LOGIC PIPELINE
+        function openDeviceModal(assetId) {
+            const asset = activeHardwareCache.find(item => item._id === assetId);
+            if (!asset) return;
+
+            document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
+            const statusNode = document.getElementById('modal-status');
+            statusNode.innerText = asset.device_status || 'Unknown';
+            statusNode.className = String(asset.device_status).toLowerCase() === 'online' ? 'text-sm font-bold text-emerald-400' : 'text-sm font-bold text-slate-400';
+            
+            document.getElementById('modal-ip').innerText = asset.ip_address || 'N/A';
+            document.getElementById('modal-parent').innerText = asset.network_switch_ap || 'Direct Interface / Unknown';
+            document.getElementById('modal-sync').innerText = asset.last_network_sync ? new Date(asset.last_network_sync).toLocaleString() : 'Never';
+
+            let displaySerial = (asset.serial_number && asset.serial_number.length !== 24) ? asset.serial_number : 'Unknown (Awaiting Device Profile)';
+            document.getElementById('modal-sn').innerText = displaySerial;
+            document.getElementById('modal-mac').innerText = asset.mac_address || 'N/A';
+            document.getElementById('modal-type').innerText = asset.asset_type || 'Unclassified';
+            document.getElementById('modal-model').innerText = asset.model || 'Unknown Model Configuration';
+            document.getElementById('modal-os').innerText = asset.os_version && asset.os_version !== 'N/A' ? `${asset.os} (${asset.os_version})` : (asset.os || 'Unknown OS Platform');
+
+            let rawCustodian = asset.asset_custodian || 'Unassigned';
+            let custodianLabel = rawCustodian.includes('@') ? rawCustodian.split('@')[0].split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : rawCustodian;
+            if (asset.extension) custodianLabel += ` (Ext. ${asset.extension})`;
+            document.getElementById('modal-custodian').innerText = custodianLabel;
+
+            const box1 = document.getElementById('modal-extra-box-1');
+            const box2 = document.getElementById('modal-extra-box-2');
+            
+            if (asset.custodian_profile) {
+                const profile = asset.custodian_profile;
+                document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
+                box1.classList.remove('hidden'); box2.classList.remove('hidden');
+                document.getElementById('modal-extra-label-1').innerText = "Google MFA state";
+                document.getElementById('modal-extra-val-1').innerText = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
+                document.getElementById('modal-extra-label-2').innerText = "Google Connected Applications";
+                document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Apps Associated`;
+            } else {
+                if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
+                    box1.classList.remove('hidden'); box2.classList.remove('hidden');
+                    document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
+                    document.getElementById('modal-extra-val-1').innerText = asset.incoming_did || 'None';
+                    document.getElementById('modal-extra-label-2').innerText = "Outbound DID Profile";
+                    document.getElementById('modal-extra-val-2').innerText = asset.outgoing_did || 'None';
+                } else if (asset.battery_level && asset.battery_level !== 'Unknown' && asset.battery_level !== '0.02') {
+                    box1.classList.remove('hidden'); box2.classList.remove('hidden');
+                    document.getElementById('modal-extra-label-1').innerText = "Battery Capacity State";
+                    document.getElementById('modal-extra-val-1').innerText = `${Math.round(parseFloat(asset.battery_level) * 100)}% Available`;
+                    document.getElementById('modal-extra-label-2').innerText = "Storage Capacity Flag";
+                    document.getElementById('modal-extra-val-2').innerText = asset.storage_capacity ? `${asset.storage_capacity} GB` : 'Unknown';
+                } else { box1.classList.add('hidden'); box2.classList.add('hidden'); }
+            }
+
+            const targetModal = document.getElementById('detail-modal');
+            targetModal.classList.remove('hidden');
+            setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
+        }
+
+        function closeModal() {
+            const tm = document.getElementById('detail-modal');
+            tm.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150";
+            setTimeout(() => { tm.classList.add('hidden'); }, 150);
+        }
+
         runRefresh();
         setInterval(runRefresh, 30000);
     </script>

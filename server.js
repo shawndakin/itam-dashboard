@@ -17,7 +17,7 @@ const mongoClient = new MongoClient(MONGO_URI);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
-// --- ENDPOINT: DASHBOARD CUMULATIVE METRICS SUMMARY ---
+// --- ENDPOINT: DASHBOARD SUMMARY METRICS ---
 app.get('/api/v1/dashboard/summary', async (req, res) => {
     try {
         const db = mongoClient.db();
@@ -38,7 +38,7 @@ app.get('/api/v1/dashboard/summary', async (req, res) => {
     }
 });
 
-// --- ENDPOINT: SEARCH, FILTER, AND SELF-HEALING USER STITCHING ---
+// --- ENDPOINT: TABS -> HARDWARE STREAM ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -62,22 +62,15 @@ app.get('/api/v1/assets', async (req, res) => {
         }
 
         const db = mongoClient.db();
-        const assetsColl = db.collection('assets');
-
-        // Dynamic Aggregation Engine with Identity Matching Fallbacks
+        
         const pipeline = [
             { $match: matchStage },
-            
-            // 🧠 PHASE 1: SELF-HEALING STRING NORMALIZATION
             {
                 $addFields: {
                     normalized_lookup_emails: {
                         $cond: {
-                            // Check if the custodian string contains an email symbol
                             if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } },
-                            // If it does, simply lowercase it to fix capitalization differences
                             then: [{ $toLower: "$asset_custodian" }],
-                            // If it's just "First Last", convert space to dot and generate domain guesses
                             else: {
                                 $let: {
                                     vars: {
@@ -93,12 +86,10 @@ app.get('/api/v1/assets', async (req, res) => {
                     }
                 }
             },
-
-            // 👥 PHASE 2: STREAMLINED DATA JOIN
             {
                 $lookup: {
                     from: "users",
-                    localField: "normalized_lookup_emails", // Matches against our clean array of options
+                    localField: "normalized_lookup_emails",
                     foreignField: "_id",
                     as: "custodian_profile"
                 }
@@ -115,20 +106,56 @@ app.get('/api/v1/assets', async (req, res) => {
             pipeline.push({ $skip: skip }, { $limit: limit });
         }
 
-        const data = await assetsColl.aggregate(pipeline).toArray();
-        const total = await assetsColl.countDocuments(matchStage);
+        const data = await db.collection('assets').aggregate(pipeline).toArray();
+        const total = await db.collection('assets').countDocuments(matchStage);
 
-        res.json({
-            success: true,
-            pagination: {
-                total,
-                page,
-                limit: limit || total,
-                totalPages: limit > 0 ? Math.ceil(total / limit) : 1
-            },
-            data
-        });
+        res.json({ success: true, pagination: { total, page, limit: limit || total, totalPages: limit > 0 ? Math.ceil(total / limit) : 1 }, data });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
 
+// --- ENDPOINT: TABS -> USER DIRECTORY STREAM ---
+app.get('/api/v1/users', async (req, res) => {
+    try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 15;
+        const skip = (page - 1) * limit;
+
+        let query = {};
+        if (req.query.search) {
+            const searchRegex = new RegExp(req.query.search, 'i');
+            query.$or = [{ _id: searchRegex }, { role: searchRegex }, { domain: searchRegex }];
+        }
+
+        const db = mongoClient.db();
+        const data = await db.collection('users').find(query).skip(skip).limit(limit).toArray();
+        const total = await db.collection('users').countDocuments(query);
+
+        res.json({ success: true, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }, data });
+    } catch (err) {
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
+// --- ENDPOINT: TABS -> APPLICATION FOOTPRINT STREAM ---
+app.get('/api/v1/apps', async (req, res) => {
+    try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 15;
+        const skip = (page - 1) * limit;
+
+        let query = {};
+        if (req.query.search) {
+            const searchRegex = new RegExp(req.query.search, 'i');
+            query.$or = [{ app_name: searchRegex }, { name: searchRegex }, { vendor: searchRegex }, { classification: searchRegex }];
+        }
+
+        const db = mongoClient.db();
+        const data = await db.collection('apps').find(query).skip(skip).limit(limit).toArray();
+        const total = await db.collection('apps').countDocuments(query);
+
+        res.json({ success: true, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }, data });
     } catch (err) {
         res.status(500).json({ success: false, error: err.message });
     }
@@ -139,10 +166,7 @@ async function startServer() {
         console.log("Connecting to MongoDB Atlas Cluster Node...");
         await mongoClient.connect();
         console.log("✅ Database Engine Linked Successfully.");
-        
-        app.listen(PORT, () => {
-            console.log(`🚀 ITAM Unified Application Active on port ${PORT}`);
-        });
+        app.listen(PORT, () => console.log(`🚀 ITAM Unified Hub Active on port ${PORT}`));
     } catch (err) {
         console.error("❌ App initialization aborted:", err.message);
         process.exit(1);
