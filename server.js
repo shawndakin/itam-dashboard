@@ -115,7 +115,7 @@ app.get('/api/v1/assets', async (req, res) => {
     }
 });
 
-// --- ENDPOINT: TABS -> USER DIRECTORY STREAM ---
+// --- ENDPOINT: TABS -> USER DIRECTORY STREAM (👉 UPGRADED WITH ROLE FILTER) ---
 app.get('/api/v1/users', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -123,6 +123,12 @@ app.get('/api/v1/users', async (req, res) => {
         const skip = (page - 1) * limit;
 
         let query = {};
+        
+        // Dynamic Role filtering handler
+        if (req.query.role && req.query.role !== 'All') {
+            query.role = req.query.role; // Matches exactly "Staff" or "Student"
+        }
+        
         if (req.query.search) {
             const searchRegex = new RegExp(req.query.search, 'i');
             query.$or = [{ _id: searchRegex }, { role: searchRegex }, { domain: searchRegex }];

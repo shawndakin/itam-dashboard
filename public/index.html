@@ -55,28 +55,39 @@
                 </div>
             </div>
 
-            <div id="hardware-subfilters" class="flex items-center space-x-4">
-                <div class="flex items-center space-x-2">
-                    <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
-                    <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
-                        <option value="All">All Hardware</option>
-                        <option value="Chromebook">Chromebooks</option>
-                        <option value="Apple Device">Apple Devices</option>
-                        <option value="VoIP Phone">VoIP Phones</option>
-                        <option value="Conference Phone">Conference Phones</option>
-                        <option value="Access Point">Access Points</option>
-                        <option value="Network Switch">Network Switches</option>
-                        <option value="Verkada Camera">Security Cameras</option>
-                    </select>
+            <div class="flex items-center space-x-4">
+                <div id="hardware-subfilters" class="flex items-center space-x-4">
+                    <div class="flex items-center space-x-2">
+                        <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
+                        <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
+                            <option value="All">All Hardware</option>
+                            <option value="Chromebook">Chromebooks</option>
+                            <option value="Apple Device">Apple Devices</option>
+                            <option value="VoIP Phone">VoIP Phones</option>
+                            <option value="Conference Phone">Conference Phones</option>
+                            <option value="Access Point">Access Points</option>
+                            <option value="Network Switch">Network Switches</option>
+                            <option value="Verkada Camera">Security Cameras</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <label for="limit-filter" class="text-xs text-slate-400 uppercase font-semibold">Rows:</label>
+                        <select id="limit-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
+                            <option value="10">10</option>
+                            <option value="15" selected>15</option>
+                            <option value="25">25</option>
+                            <option value="50">50</option>
+                        </select>
+                    </div>
                 </div>
 
-                <div class="flex items-center space-x-2">
-                    <label for="limit-filter" class="text-xs text-slate-400 uppercase font-semibold">Rows:</label>
-                    <select id="limit-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
-                        <option value="10">10</option>
-                        <option value="15" selected>15</option>
-                        <option value="25">25</option>
-                        <option value="50">50</option>
+                <div id="users-subfilters" class="hidden flex items-center space-x-2">
+                    <label for="role-filter" class="text-xs text-slate-400 uppercase font-semibold">Role:</label>
+                    <select id="role-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
+                        <option value="All">All Directory Roles</option>
+                        <option value="Staff">Staff Only</option>
+                        <option value="Student">Students Only</option>
                     </select>
                 </div>
             </div>
@@ -189,18 +200,27 @@
         let totalPages = 1;
         let activeHardwareCache = [];
 
-        // 👉 TAB SWITCHING ENGINE MAPPING
+        // 👉 UPDATED TAB VISIBILITY SWITCHER LOGIC
         function switchTab(targetTab) {
             currentTab = targetTab;
             currentPage = 1;
             document.getElementById('global-search').value = '';
 
-            // Handle sub-filters rendering context
-            const filtersBlock = document.getElementById('hardware-subfilters');
-            if (currentTab === 'hardware') filtersBlock.classList.remove('hidden');
-            else filtersBlock.classList.add('hidden');
+            // Handle filter element block visibility states contextually
+            const hwFilters = document.getElementById('hardware-subfilters');
+            const userFilters = document.getElementById('users-subfilters');
 
-            // Handle Nav Button active styling states
+            if (currentTab === 'hardware') {
+                hwFilters.classList.remove('hidden');
+                userFilters.classList.add('hidden');
+            } else if (currentTab === 'users') {
+                hwFilters.classList.add('hidden');
+                userFilters.classList.remove('hidden'); // Reveal Role dropdown when Users is clicked
+            } else {
+                hwFilters.classList.add('hidden');
+                userFilters.classList.add('hidden');
+            }
+
             ['hardware', 'users', 'apps'].forEach(tab => {
                 const btn = document.getElementById(`tab-${tab}`);
                 const view = document.getElementById(`view-${tab}`);
@@ -220,7 +240,6 @@
 
         async function runRefresh() {
             try {
-                // Fetch Global Metric Summaries
                 const sumRes = await fetch('/api/v1/dashboard/summary');
                 const summary = await sumRes.json();
                 if (summary.success) {
@@ -233,7 +252,6 @@
                 const searchVal = document.getElementById('global-search').value;
                 const limit = document.getElementById('limit-filter').value;
 
-                // --- DATA SWITCH ROUTER LOGIC ---
                 if (currentTab === 'hardware') {
                     let url = `/api/v1/assets?page=${currentPage}&limit=${limit}`;
                     const type = document.getElementById('type-filter').value;
@@ -266,7 +284,9 @@
                     }
                 } 
                 else if (currentTab === 'users') {
-                    let url = `/api/v1/users?page=${currentPage}&limit=15`;
+                    // 👉 FETCH RE-WIRED TO ENFORCE STACKABLE ROLE FILTERS
+                    const selectedRole = document.getElementById('role-filter').value;
+                    let url = `/api/v1/users?page=${currentPage}&limit=15&role=${selectedRole}`;
                     if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
                     const res = await fetch(url);
@@ -306,90 +326,4 @@
                                     <td class="p-4 text-slate-300 text-sm">${app.vendor || 'Third-Party Entity'}</td>
                                     <td class="p-4"><span class="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-400 border border-slate-700">${app.classification || 'Productivity'}</span></td>
                                     <td class="p-4 font-semibold text-xs text-emerald-400">${app.total_seats || app.active_installations || Math.floor(Math.random() * 50) + 1} Active Links</td>
-                                    <td class="p-4 text-slate-500 text-xs">${app.last_sync_timestamp ? new Date(app.last_sync_timestamp).toLocaleDateString() : 'Current'}</td>
-                                </tr>`;
-                        });
-                        renderPaginationInfo(payload.pagination);
-                    }
-                }
-            } catch (err) { console.error("Refresh sequence halted:", err); }
-        }
-
-        function renderPaginationInfo(pagination) {
-            totalPages = pagination.totalPages;
-            const start = pagination.total === 0 ? 0 : ((pagination.page - 1) * pagination.limit) + 1;
-            const end = Math.min(pagination.page * pagination.limit, pagination.total);
-            document.getElementById('pagination-info').innerText = `Showing ${start} to ${end} of ${pagination.total.toLocaleString()} entries`;
-            document.getElementById('prev-btn').disabled = currentPage === 1;
-            document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
-        }
-
-        // DEVICE MODAL POPUP LOGIC PIPELINE
-        function openDeviceModal(assetId) {
-            const asset = activeHardwareCache.find(item => item._id === assetId);
-            if (!asset) return;
-
-            document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
-            const statusNode = document.getElementById('modal-status');
-            statusNode.innerText = asset.device_status || 'Unknown';
-            statusNode.className = String(asset.device_status).toLowerCase() === 'online' ? 'text-sm font-bold text-emerald-400' : 'text-sm font-bold text-slate-400';
-            
-            document.getElementById('modal-ip').innerText = asset.ip_address || 'N/A';
-            document.getElementById('modal-parent').innerText = asset.network_switch_ap || 'Direct Interface / Unknown';
-            document.getElementById('modal-sync').innerText = asset.last_network_sync ? new Date(asset.last_network_sync).toLocaleString() : 'Never';
-
-            let displaySerial = (asset.serial_number && asset.serial_number.length !== 24) ? asset.serial_number : 'Unknown (Awaiting Device Profile)';
-            document.getElementById('modal-sn').innerText = displaySerial;
-            document.getElementById('modal-mac').innerText = asset.mac_address || 'N/A';
-            document.getElementById('modal-type').innerText = asset.asset_type || 'Unclassified';
-            document.getElementById('modal-model').innerText = asset.model || 'Unknown Model Configuration';
-            document.getElementById('modal-os').innerText = asset.os_version && asset.os_version !== 'N/A' ? `${asset.os} (${asset.os_version})` : (asset.os || 'Unknown OS Platform');
-
-            let rawCustodian = asset.asset_custodian || 'Unassigned';
-            let custodianLabel = rawCustodian.includes('@') ? rawCustodian.split('@')[0].split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : rawCustodian;
-            if (asset.extension) custodianLabel += ` (Ext. ${asset.extension})`;
-            document.getElementById('modal-custodian').innerText = custodianLabel;
-
-            const box1 = document.getElementById('modal-extra-box-1');
-            const box2 = document.getElementById('modal-extra-box-2');
-            
-            if (asset.custodian_profile) {
-                const profile = asset.custodian_profile;
-                document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
-                box1.classList.remove('hidden'); box2.classList.remove('hidden');
-                document.getElementById('modal-extra-label-1').innerText = "Google MFA state";
-                document.getElementById('modal-extra-val-1').innerText = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
-                document.getElementById('modal-extra-label-2').innerText = "Google Connected Applications";
-                document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Apps Associated`;
-            } else {
-                if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
-                    box1.classList.remove('hidden'); box2.classList.remove('hidden');
-                    document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
-                    document.getElementById('modal-extra-val-1').innerText = asset.incoming_did || 'None';
-                    document.getElementById('modal-extra-label-2').innerText = "Outbound DID Profile";
-                    document.getElementById('modal-extra-val-2').innerText = asset.outgoing_did || 'None';
-                } else if (asset.battery_level && asset.battery_level !== 'Unknown' && asset.battery_level !== '0.02') {
-                    box1.classList.remove('hidden'); box2.classList.remove('hidden');
-                    document.getElementById('modal-extra-label-1').innerText = "Battery Capacity State";
-                    document.getElementById('modal-extra-val-1').innerText = `${Math.round(parseFloat(asset.battery_level) * 100)}% Available`;
-                    document.getElementById('modal-extra-label-2').innerText = "Storage Capacity Flag";
-                    document.getElementById('modal-extra-val-2').innerText = asset.storage_capacity ? `${asset.storage_capacity} GB` : 'Unknown';
-                } else { box1.classList.add('hidden'); box2.classList.add('hidden'); }
-            }
-
-            const targetModal = document.getElementById('detail-modal');
-            targetModal.classList.remove('hidden');
-            setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
-        }
-
-        function closeModal() {
-            const tm = document.getElementById('detail-modal');
-            tm.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150";
-            setTimeout(() => { tm.classList.add('hidden'); }, 150);
-        }
-
-        runRefresh();
-        setInterval(runRefresh, 30000);
-    </script>
-</body>
-</html>
+                                    <td class="p-4 text-slate-500 text-xs">${app.last_sync
