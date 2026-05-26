@@ -524,12 +524,13 @@
 
                 if (appPayload.success && appPayload.data.length > 0) {
                     appPayload.data.forEach(app => {
+                        const scopeCount = app.scopes ? app.scopes.length : 0;
                         appsList.innerHTML += `
-                            <li onclick="alert('Software Asset View: ${app.app_name || app.name}')" 
+                            <li onclick="alert('OAuth Client ID: ${app.client_id}')" 
                                 class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
                                 <div>
-                                    <span class="block text-sm font-bold text-emerald-400 group-hover:text-emerald-300">${app.app_name || app.name || 'Unknown Software'}</span>
-                                    <span class="block text-xs text-slate-400">${app.vendor || 'Vendor'} • ${app.classification || 'Productivity'}</span>
+                                    <span class="block text-sm font-bold text-emerald-400 group-hover:text-emerald-300">${app.app_name || 'Unknown Application'}</span>
+                                    <span class="block text-xs text-slate-400">Google Workspace OAuth • ${scopeCount} Active API Scopes</span>
                                 </div>
                             </li>
                         `;

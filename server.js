@@ -157,13 +157,15 @@ app.get('/api/v1/users/:id/apps', async (req, res) => {
         const targetUser = String(req.params.id).toLowerCase();
         const db = mongoClient.db();
         
-        // Note: Querying common mapping fields. Adjust 'assigned_users' if your schema uses a different field name for app-to-user links!
-        const data = await db.collection('apps').find({
-            $or: [ { assigned_users: targetUser }, { users: targetUser }, { custodian: targetUser }, { email: targetUser } ]
+        // 👉 UPDATED: Now targeting the exact 'user_email' schema field!
+        const data = await db.collection('apps').find({ 
+            user_email: targetUser 
         }).toArray();
         
         res.json({ success: true, data });
-    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+    } catch (err) { 
+        res.status(500).json({ success: false, error: err.message }); 
+    }
 });
 
 async function startServer() {
