@@ -117,6 +117,7 @@
                         <th class="p-4 border-b border-slate-700">Device Model</th>
                         <th class="p-4 border-b border-slate-700">Identifiers</th>
                         <th class="p-4 border-b border-slate-700">IP Address</th>
+                        <th class="p-4 border-b border-slate-700">Security Posture</th>
                     </tr>
                 </thead>
                 <tbody id="table-hardware-body" class="divide-y divide-slate-700/40"></tbody>
@@ -226,10 +227,7 @@
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Security Posture (Nessus)</h4>
                     <div id="modal-vuln-loading" class="text-xs text-slate-500 italic mb-2">Querying vulnerability database...</div>
-                    
-                    <div id="modal-vuln-container" class="space-y-3 hidden max-h-48 overflow-y-auto pr-2">
-                        </div>
-                    
+                    <div id="modal-vuln-container" class="space-y-3 hidden max-h-48 overflow-y-auto pr-2"></div>
                     <div id="modal-vuln-empty" class="text-xs text-emerald-400 p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/20 hidden items-center">
                         <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
                         No known vulnerabilities detected for this IP address.
@@ -320,7 +318,6 @@
         function resetPaginationAndRefresh() { currentPage = 1; runRefresh(); }
         function changePage(dir) { if ((dir===-1 && currentPage>1) || (dir===1 && currentPage<totalPages)) { currentPage+=dir; runRefresh(); } }
 
-        // WEB UPLOAD IMPORT TOOL LOGIC
         async function uploadNessusData() {
             const fileInput = document.getElementById('nessus-file');
             const statusDiv = document.getElementById('upload-status');
@@ -344,7 +341,8 @@
                 if (payload.success) {
                     statusDiv.innerText = `✅ ${payload.message}`;
                     statusDiv.className = "text-xs text-center font-bold mt-3 text-emerald-400";
-                    fileInput.value = ''; // Reset input
+                    fileInput.value = ''; 
+                    runRefresh(); // Trigger a live refresh to instantly map the new vulnerabilities!
                 } else {
                     statusDiv.innerText = `❌ Error: ${payload.error}`;
                     statusDiv.className = "text-xs text-center font-bold mt-3 text-red-400";
@@ -384,13 +382,26 @@
                     if (payload.success && Array.isArray(payload.data)) {
                         activeHardwareCache = payload.data;
                         const tbody = document.getElementById('table-hardware-body');
-                        tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">No matching assets found.</td></tr>` : '';
+                        tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="7" class="p-8 text-center text-slate-500">No matching assets found.</td></tr>` : '';
                         
                         payload.data.forEach(item => {
                             let rawCustodian = String(item.asset_custodian || 'Unassigned');
                             let custodian = rawCustodian.includes('@') ? rawCustodian.split('@')[0].split(/[\._\-]/).map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' ') : rawCustodian;
                             let rawSerial = String(item.serial_number || 'Unknown');
                             let displaySerial = (rawSerial.length !== 24 && rawSerial !== 'Unknown') ? rawSerial : 'Unknown';
+
+                            // 👉 DYNAMIC THREAT BADGE GENERATOR FOR THE HARDWARE GRID
+                            let vulnHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-slate-700 text-slate-400 border border-slate-600">Unscanned</span>`;
+                            if (item.vulnerabilities && item.vulnerabilities.length > 0) {
+                                let criticals = item.vulnerabilities.filter(v => v.risk === 'Critical').length;
+                                let highs = item.vulnerabilities.filter(v => v.risk === 'High').length;
+                                let mediums = item.vulnerabilities.filter(v => v.risk === 'Medium').length;
+                                
+                                if (criticals > 0) vulnHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 animate-pulse">${criticals} Critical</span>`;
+                                else if (highs > 0) vulnHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-orange-500/20 text-orange-400 border border-orange-500/30">${highs} High</span>`;
+                                else if (mediums > 0) vulnHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-yellow-500/20 text-yellow-400 border border-yellow-500/30">${mediums} Medium</span>`;
+                                else vulnHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Secure</span>`;
+                            }
 
                             tbody.innerHTML += `
                                 <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-cyan-400 transition-all duration-150" onclick="openDeviceModal('${item._id}')">
@@ -400,6 +411,7 @@
                                     <td class="p-4 text-slate-300">${item.model || 'Unknown'}</td>
                                     <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">S/N:</span> ${displaySerial}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
                                     <td class="p-4 font-mono text-xs text-cyan-400/90">${item.ip_address || 'N/A'}</td>
+                                    <td class="p-4">${vulnHtml}</td>
                                 </tr>`;
                         });
                         renderPaginationInfo(payload.pagination);
@@ -536,7 +548,6 @@
                 } else { box1.classList.add('hidden'); box2.classList.add('hidden'); }
             }
 
-            // NESSUS VULNERABILITY FETCH LOGIC
             const vulnLoading = document.getElementById('modal-vuln-loading');
             const vulnContainer = document.getElementById('modal-vuln-container');
             const vulnEmpty = document.getElementById('modal-vuln-empty');
@@ -556,7 +567,6 @@
                         if (vulnPayload.success && vulnPayload.data.length > 0) {
                             vulnContainer.classList.remove('hidden');
                             
-                            // Sort by CVSS score
                             vulnPayload.data.sort((a, b) => b.cvss - a.cvss).forEach(v => {
                                 let badgeColor = "bg-slate-700 text-slate-300 border-slate-600";
                                 if (v.risk === 'Critical') badgeColor = "bg-red-500/20 text-red-400 border-red-500/30";
@@ -640,12 +650,23 @@
                 if (devPayload.success && devPayload.data.length > 0) {
                     devPayload.data.forEach(device => {
                         if (!activeHardwareCache.find(a => a._id === device._id)) activeHardwareCache.push(device);
+                        
+                        // Small inline badge for vulnerabilities within the user profile device list!
+                        let vulnBadge = "";
+                        if (device.vulnerabilities && device.vulnerabilities.length > 0) {
+                            let crits = device.vulnerabilities.filter(v => v.risk === 'Critical').length;
+                            if (crits > 0) vulnBadge = `<span class="px-2 py-0.5 ml-2 text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 rounded animate-pulse">${crits} Critical</span>`;
+                        }
+
                         devicesList.innerHTML += `
                             <li onclick="closeModal('user-modal'); setTimeout(() => openDeviceModal('${device._id}'), 250);" 
                                 class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
                                 <div>
-                                    <span class="block text-sm font-bold text-cyan-400 group-hover:text-cyan-300">${device.descriptive_name || 'Unnamed Device'}</span>
-                                    <span class="block text-xs text-slate-400">${device.asset_type || 'Unknown Type'} • S/N: ${(device.serial_number && device.serial_number.length !== 24) ? device.serial_number : 'N/A'}</span>
+                                    <div class="flex items-center">
+                                        <span class="block text-sm font-bold text-cyan-400 group-hover:text-cyan-300">${device.descriptive_name || 'Unnamed Device'}</span>
+                                        ${vulnBadge}
+                                    </div>
+                                    <span class="block text-xs text-slate-400 mt-1">${device.asset_type || 'Unknown Type'} • S/N: ${(device.serial_number && device.serial_number.length !== 24) ? device.serial_number : 'N/A'}</span>
                                 </div>
                                 <svg class="w-4 h-4 text-slate-500 group-hover:text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                             </li>
@@ -682,7 +703,6 @@
             }
         }
 
-        // Unified Modal State Handlers
         function openModal(modalId) {
             const targetModal = document.getElementById(modalId);
             targetModal.classList.remove('hidden');
