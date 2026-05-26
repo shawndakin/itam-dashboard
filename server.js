@@ -2,10 +2,16 @@ require('dotenv').config();
 const express = require('express');
 const { MongoClient } = require('mongodb');
 const path = require('path');
+const multer = require('multer');
+const fs = require('fs');
+const csv = require('csv-parser');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
+
+// Configure multer to temporarily store uploaded CSVs in an 'uploads' folder
+const upload = multer({ dest: 'uploads/' });
 
 if (!MONGO_URI) {
     console.error("❌ CRITICAL ERROR: MONGO_URI is missing from your environment configuration.");
@@ -27,6 +33,59 @@ app.get('/api/v1/dashboard/summary', async (req, res) => {
 
         res.json({ success: true, metrics: { total_tracked_assets: totalTrackedAssets, online_assets_count: onlineAssetsCount, total_managed_users: totalManagedUsers } });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- NEW ENDPOINT: NESSUS WEB UPLOADER & PARSER ---
+app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) => {
+    if (!req.file) return res.status(400).json({ success: false, error: "No file was uploaded." });
+
+    const results = [];
+    
+    // Stream and parse the uploaded CSV
+    fs.createReadStream(req.file.path)
+        .pipe(csv())
+        .on('data', (data) => {
+            if (data['Host'] && data['Plugin ID']) {
+                results.push({
+                    plugin_id: data['Plugin ID'],
+                    cve: data['CVE'] || 'None',
+                    cvss: parseFloat(data['CVSS']) || 0,
+                    risk: data['Risk'],
+                    host_ip: data['Host'],
+                    protocol: data['Protocol'],
+                    port: data['Port'],
+                    vulnerability_name: data['Name'],
+                    synopsis: data['Synopsis'],
+                    description: data['Description'],
+                    solution: data['Solution'],
+                    last_seen: new Date()
+                });
+            }
+        })
+        .on('end', async () => {
+            try {
+                const db = mongoClient.db();
+                const vulnsColl = db.collection('vulnerabilities');
+                let newCount = 0;
+                let updateCount = 0;
+
+                // Process Upserts
+                for (const item of results) {
+                    const filter = { host_ip: item.host_ip, plugin_id: item.plugin_id, port: item.port };
+                    const result = await vulnsColl.updateOne(filter, { $set: item }, { upsert: true });
+                    if (result.upsertedCount > 0) newCount++;
+                    else if (result.modifiedCount > 0) updateCount++;
+                }
+
+                // Delete the temporary file from the server
+                fs.unlinkSync(req.file.path);
+
+                res.json({ success: true, message: `Successfully processed ${results.length} vulnerability records! (New: ${newCount}, Updated: ${updateCount})` });
+            } catch (err) {
+                fs.unlinkSync(req.file.path);
+                res.status(500).json({ success: false, error: err.message });
+            }
+        });
 });
 
 // --- ENDPOINT: TABS -> HARDWARE STREAM ---
@@ -155,7 +214,6 @@ app.get('/api/v1/users/:id/devices', async (req, res) => {
                 }
             },
             { $match: { normalized_lookup_emails: targetUser } },
-            // Included the lookup so jumping back to the user works infinitely
             { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
             { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } }
         ];

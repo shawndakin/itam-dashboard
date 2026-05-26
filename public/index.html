@@ -18,9 +18,15 @@
             <h1 class="text-3xl font-bold text-cyan-400">ITAM Enterprise Hub</h1>
             <p class="text-slate-400 text-sm mt-1">Unified Multi-Vendor Endpoint Infrastructure</p>
         </div>
-        <div class="text-right">
-            <span class="px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="status-badge">Pipeline Active</span>
-            <p class="text-xs text-slate-500 mt-2" id="sync-clock">Awaiting data hook...</p>
+        <div class="text-right flex flex-col items-end">
+            <div class="flex items-center space-x-3 mb-2">
+                <button onclick="openModal('import-modal')" class="px-3 py-1 rounded text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 transition-colors flex items-center shadow-md">
+                    <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    Import Tools
+                </button>
+                <span class="px-3 py-1 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="status-badge">Pipeline Active</span>
+            </div>
+            <p class="text-xs text-slate-500" id="sync-clock">Awaiting data hook...</p>
         </div>
     </header>
 
@@ -63,7 +69,7 @@
                             <option value="Chromebook">Chromebooks</option>
                             <option value="Apple Device">Apple Devices</option>
                             <option value="VoIP Phone">VoIP Phones</option>
-                            <option value="Conference Phone">Conference Phone</option>
+                            <option value="Conference Phone">Conference Phones</option>
                             <option value="Access Point">Access Points</option>
                             <option value="Network Switch">Network Switches</option>
                             <option value="Verkada Camera">Security Cameras</option>
@@ -149,6 +155,29 @@
             <div class="flex space-x-2">
                 <button id="prev-btn" onclick="changePage(-1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40 transition-colors font-medium">Previous</button>
                 <button id="next-btn" onclick="changePage(1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40 transition-colors font-medium">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="import-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('import-modal')">
+        <div class="glass-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 class="text-xl font-bold text-cyan-400">Data Importer</h3>
+                    <p class="text-xs text-slate-400 mt-1">Upload external security metrics</p>
+                </div>
+                <button onclick="closeModal('import-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Nessus Vulnerability Scan (.csv)</label>
+                    <input type="file" id="nessus-file" accept=".csv" class="block w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-cyan-500/10 file:text-cyan-400 hover:file:bg-cyan-500/20 cursor-pointer border border-slate-700 rounded-md p-2 bg-slate-900/40">
+                </div>
+                <button onclick="uploadNessusData()" class="w-full py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-md font-semibold transition-colors shadow-lg shadow-cyan-500/20">Upload & Process</button>
+                <div id="upload-status" class="text-xs text-center font-mono mt-3 text-slate-400">Awaiting file selection...</div>
             </div>
         </div>
     </div>
@@ -278,6 +307,41 @@
         function resetPaginationAndRefresh() { currentPage = 1; runRefresh(); }
         function changePage(dir) { if ((dir===-1 && currentPage>1) || (dir===1 && currentPage<totalPages)) { currentPage+=dir; runRefresh(); } }
 
+        // 👉 NEW: FRONTEND FILE UPLOAD LOGIC
+        async function uploadNessusData() {
+            const fileInput = document.getElementById('nessus-file');
+            const statusDiv = document.getElementById('upload-status');
+            
+            if (!fileInput.files[0]) {
+                statusDiv.innerText = '❌ Please select a CSV file first.';
+                statusDiv.className = "text-xs text-center font-bold mt-3 text-red-400";
+                return;
+            }
+
+            const formData = new FormData();
+            formData.append('nessus_csv', fileInput.files[0]);
+            
+            statusDiv.innerText = '⏳ Uploading and processing data. Please wait...';
+            statusDiv.className = "text-xs text-center font-mono mt-3 text-cyan-400 animate-pulse";
+            
+            try {
+                const res = await fetch('/api/v1/upload/nessus', { method: 'POST', body: formData });
+                const payload = await res.json();
+                
+                if (payload.success) {
+                    statusDiv.innerText = `✅ ${payload.message}`;
+                    statusDiv.className = "text-xs text-center font-bold mt-3 text-emerald-400";
+                    fileInput.value = ''; // Reset input
+                } else {
+                    statusDiv.innerText = `❌ Error: ${payload.error}`;
+                    statusDiv.className = "text-xs text-center font-bold mt-3 text-red-400";
+                }
+            } catch (e) {
+                statusDiv.innerText = `❌ Upload failed: ${e.message}`;
+                statusDiv.className = "text-xs text-center font-bold mt-3 text-red-400";
+            }
+        }
+
         async function runRefresh() {
             try {
                 document.getElementById('status-badge').innerText = "Pipeline Active";
@@ -379,7 +443,12 @@
                         renderPaginationInfo(payload.pagination);
                     }
                 }
-            } catch (err) { console.error("Refresh sequence halted:", err); }
+            } catch (err) { 
+                console.error("Refresh sequence halted:", err); 
+                document.getElementById('status-badge').innerText = "Data Fetch Failed";
+                document.getElementById('status-badge').className = "px-3 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20 animate-pulse";
+                document.getElementById('sync-clock').innerText = err.message || "Check Browser Console for Details";
+            }
         }
 
         function renderPaginationInfo(pagination) {
@@ -391,13 +460,11 @@
             document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
         }
 
-        // 👉 DEDICATED HELPER TO JUMP BETWEEN MODALS SAFELY
         function jumpToUser(userId) {
             closeModal('detail-modal');
             setTimeout(() => { openUserModal(userId); }, 250);
         }
 
-        // --- HARDWARE MODAL WITH CROSS-LINKING TO USER ---
         function openDeviceModal(assetId) {
             const asset = activeHardwareCache.find(item => item._id === assetId);
             if (!asset) return;
@@ -426,7 +493,6 @@
             const box1 = document.getElementById('modal-extra-box-1');
             const box2 = document.getElementById('modal-extra-box-2');
             
-            // 👉 INJECTING BULLETPROOF 'onclick' HTML ATTRIBUTE
             if (asset.custodian_profile && asset.custodian_profile._id) {
                 const profile = asset.custodian_profile;
                 document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
@@ -457,12 +523,9 @@
                 } else { box1.classList.add('hidden'); box2.classList.add('hidden'); }
             }
 
-            const targetModal = document.getElementById('detail-modal');
-            targetModal.classList.remove('hidden');
-            setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
+            openModal('detail-modal');
         }
 
-        // --- USER PROFILE MODAL ---
         async function openUserModal(userId) {
             let user = activeUsersCache.find(u => u._id === userId);
             
@@ -493,9 +556,7 @@
             else if (user.last_password_reset && user.last_password_reset !== 'Unknown') loginStr = `Reset on ${new Date(user.last_password_reset).toLocaleString()}`;
             document.getElementById('u-modal-login').innerText = loginStr;
 
-            const targetModal = document.getElementById('user-modal');
-            targetModal.classList.remove('hidden');
-            setTimeout(() => { targetModal.firstElementChild.className = "glass-card w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-100 transition-transform duration-150"; }, 10);
+            openModal('user-modal');
 
             const devicesList = document.getElementById('u-modal-devices-list');
             const appsList = document.getElementById('u-modal-apps-list');
@@ -554,9 +615,16 @@
             }
         }
 
+        // Unified Modal State Handlers
+        function openModal(modalId) {
+            const targetModal = document.getElementById(modalId);
+            targetModal.classList.remove('hidden');
+            setTimeout(() => { targetModal.firstElementChild.className = targetModal.firstElementChild.className.replace('scale-95', 'scale-100'); }, 10);
+        }
+
         function closeModal(modalId) {
             const tm = document.getElementById(modalId);
-            tm.firstElementChild.className = "glass-card w-full max-w-[2xl] md:max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150";
+            tm.firstElementChild.className = tm.firstElementChild.className.replace('scale-100', 'scale-95');
             setTimeout(() => { tm.classList.add('hidden'); }, 150);
         }
 
