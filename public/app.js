@@ -205,7 +205,6 @@ async function runRefresh() {
                 renderPaginationInfo(payload.pagination);
             }
         }
-        // 👉 NEW: VULNERABILITIES GRID LOGIC
         else if (currentTab === 'vulnerabilities') {
             const riskLevel = document.getElementById('risk-filter').value;
             let url = `/api/v1/vulnerabilities/grouped?page=${currentPage}&limit=15&risk=${riskLevel}`;
@@ -261,7 +260,6 @@ function renderPaginationInfo(pagination) {
     document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
 }
 
-// SHARED CROSS-LINKING FUNCTIONS
 function jumpToUser(userId) {
     closeModal('detail-modal');
     setTimeout(() => { openUserModal(userId); }, 250);
@@ -277,9 +275,7 @@ function jumpToDeviceFromVuln(assetId) {
     setTimeout(() => { openDeviceModal(assetId); }, 250);
 }
 
-// --- HARDWARE MODAL ---
 async function openDeviceModal(assetId) {
-    // Check cache first, if missing (because we jumped from Vulns), fetch it!
     let asset = activeHardwareCache.find(item => item._id === assetId);
     if (!asset) {
         try {
@@ -399,7 +395,6 @@ async function openDeviceModal(assetId) {
     openModal('detail-modal');
 }
 
-// --- USER PROFILE MODAL ---
 async function openUserModal(userId) {
     let user = activeUsersCache.find(u => u._id === userId);
     
@@ -502,7 +497,6 @@ async function openUserModal(userId) {
     }
 }
 
-// --- APP DETAIL MODAL ---
 async function openAppModal(appId) {
     const app = activeAppsCache.find(a => a.client_id === appId || a.app_name === appId);
     if (!app) return;
@@ -571,11 +565,9 @@ function renderAppUsers() {
     });
 }
 
-// --- 👉 NEW: VULNERABILITY DETAIL MODAL ---
 async function openVulnDetailModal(pluginId) {
     openModal('vuln-modal');
 
-    // UI Reset
     document.getElementById('v-modal-name').innerText = "Loading Threat Data...";
     document.getElementById('v-modal-cve').innerText = `Plugin ID: ${pluginId}`;
     document.getElementById('v-modal-risk').innerText = "--";
@@ -595,7 +587,7 @@ async function openVulnDetailModal(pluginId) {
         const payload = await res.json();
         
         if (payload.success && payload.data.length > 0) {
-            const threat = payload.data[0]; // Core threat data is the same across all hosts for this plugin
+            const threat = payload.data[0]; 
             
             let badgeColor = "text-slate-300";
             if (threat.risk === 'Critical') badgeColor = "text-red-400";
@@ -614,7 +606,6 @@ async function openVulnDetailModal(pluginId) {
             document.getElementById('v-modal-desc').innerText = threat.description || "No detailed description provided.";
             document.getElementById('v-modal-solution').innerText = threat.solution || "No remediation steps provided.";
 
-            // Format 'See Also' Links into Badges
             let linksHtml = '';
             if (threat.see_also) {
                 const urls = threat.see_also.split('\n').map(u => u.trim()).filter(u => u.startsWith('http'));
@@ -622,11 +613,10 @@ async function openVulnDetailModal(pluginId) {
                     urls.forEach(u => {
                         linksHtml += `<a href="${u}" target="_blank" class="inline-flex items-center px-2 py-1 mr-2 mb-2 bg-slate-800 text-cyan-400 hover:bg-slate-700 hover:text-cyan-300 rounded border border-slate-700 text-[10px] uppercase font-bold tracking-wider transition-colors"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg> Reference</a>`;
                     });
-                } else { linksHtml = "<span class="text-xs text-slate-500 italic">No external references</span>"; }
-            } else { linksHtml = "<span class="text-xs text-slate-500 italic">No external references</span>"; }
+                } else { linksHtml = '<span class="text-xs text-slate-500 italic">No external references</span>'; }
+            } else { linksHtml = '<span class="text-xs text-slate-500 italic">No external references</span>'; }
             document.getElementById('v-modal-links').innerHTML = linksHtml;
 
-            // Separate hosts into Managed vs Rogue
             const managed = [];
             const rogue = [];
             
@@ -641,7 +631,6 @@ async function openVulnDetailModal(pluginId) {
             document.getElementById('v-modal-managed-count').innerText = `${managed.length} IPs`;
             document.getElementById('v-modal-rogue-count').innerText = `${rogue.length} IPs`;
 
-            // Draw Managed
             const mList = document.getElementById('v-modal-managed-list');
             mList.innerHTML = '';
             if (managed.length === 0) {
@@ -661,7 +650,6 @@ async function openVulnDetailModal(pluginId) {
                 });
             }
 
-            // Draw Rogue
             const rList = document.getElementById('v-modal-rogue-list');
             rList.innerHTML = '';
             if (rogue.length === 0) {
