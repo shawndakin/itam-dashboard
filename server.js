@@ -211,11 +211,16 @@ app.get('/api/v1/assets', async (req, res) => {
 app.get('/api/v1/assets/:id', async (req, res) => {
     try {
         const db = mongoClient.db();
-        let queryId = req.params.id;
-        if(ObjectId.isValid(queryId)) queryId = new ObjectId(queryId);
+        const queryId = req.params.id;
+        
+        // 👉 FIX: Check for BOTH String and ObjectId to prevent data type mismatches!
+        let matchConditions = [{ _id: queryId }];
+        if (ObjectId.isValid(queryId)) {
+            matchConditions.push({ _id: new ObjectId(queryId) });
+        }
 
         const pipeline = [
-            { $match: { _id: queryId } },
+            { $match: { $or: matchConditions } },
             {
                 $addFields: {
                     normalized_lookup_emails: {
@@ -239,7 +244,7 @@ app.get('/api/v1/assets/:id', async (req, res) => {
 
         const data = await db.collection('assets').aggregate(pipeline).toArray();
         if(data.length > 0) res.json({ success: true, data: data[0] });
-        else res.json({ success: false, error: 'Asset not found.' });
+        else res.json({ success: false, error: 'Asset not found in database.' });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
