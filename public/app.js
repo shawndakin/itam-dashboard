@@ -4,7 +4,7 @@ let totalPages = 1;
 let activeHardwareCache = [];
 let activeUsersCache = [];
 let activeAppsCache = []; 
-let currentAppUsersCache = []; // 👉 NEW: Cache for instantly filtering app users
+let currentAppUsersCache = [];
 
 function switchTab(targetTab) {
     currentTab = targetTab;
@@ -13,19 +13,20 @@ function switchTab(targetTab) {
 
     const hwFilters = document.getElementById('hardware-subfilters');
     const userFilters = document.getElementById('users-subfilters');
+    const vulnFilters = document.getElementById('vulnerabilities-subfilters');
 
-    if (currentTab === 'hardware') { hwFilters.style.display = 'flex'; userFilters.style.display = 'none'; }
-    else if (currentTab === 'users') { hwFilters.style.display = 'none'; userFilters.style.display = 'flex'; }
-    else { hwFilters.style.display = 'none'; userFilters.style.display = 'none'; }
+    hwFilters.style.display = currentTab === 'hardware' ? 'flex' : 'none';
+    userFilters.style.display = currentTab === 'users' ? 'flex' : 'none';
+    vulnFilters.style.display = currentTab === 'vulnerabilities' ? 'flex' : 'none';
 
-    ['hardware', 'users', 'apps'].forEach(tab => {
+    ['hardware', 'users', 'apps', 'vulnerabilities'].forEach(tab => {
         const btn = document.getElementById(`tab-${tab}`);
         const view = document.getElementById(`view-${tab}`);
         if (tab === targetTab) {
             btn.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-cyan-400 bg-slate-700/80 shadow";
             view.classList.remove('hidden');
         } else {
-            btn.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white";
+            btn.className = "flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white flex items-center justify-center";
             view.classList.add('hidden');
         }
     });
@@ -34,6 +35,27 @@ function switchTab(targetTab) {
 
 function resetPaginationAndRefresh() { currentPage = 1; runRefresh(); }
 function changePage(dir) { if ((dir===-1 && currentPage>1) || (dir===1 && currentPage<totalPages)) { currentPage+=dir; runRefresh(); } }
+
+async function purgeNessusData() {
+    if(!confirm("Are you sure you want to delete all Vulnerability data? You will need to upload a fresh Nessus CSV scan immediately after.")) return;
+    
+    const statusDiv = document.getElementById('upload-status');
+    statusDiv.innerText = '🗑️ Purging database...';
+    statusDiv.className = "text-xs text-center font-mono mt-3 text-orange-400 animate-pulse";
+    
+    try {
+        const res = await fetch('/api/v1/vulnerabilities', { method: 'DELETE' });
+        const payload = await res.json();
+        if (payload.success) {
+            statusDiv.innerText = `✅ ${payload.message}`;
+            statusDiv.className = "text-xs text-center font-bold mt-3 text-emerald-400";
+            runRefresh(); 
+        } else { throw new Error(payload.error); }
+    } catch(e) {
+        statusDiv.innerText = `❌ Purge failed: ${e.message}`;
+        statusDiv.className = "text-xs text-center font-bold mt-3 text-red-400";
+    }
+}
 
 async function uploadNessusData() {
     const fileInput = document.getElementById('nessus-file');
@@ -60,10 +82,7 @@ async function uploadNessusData() {
             statusDiv.className = "text-xs text-center font-bold mt-3 text-emerald-400";
             fileInput.value = ''; 
             runRefresh(); 
-        } else {
-            statusDiv.innerText = `❌ Error: ${payload.error}`;
-            statusDiv.className = "text-xs text-center font-bold mt-3 text-red-400";
-        }
+        } else { throw new Error(payload.error); }
     } catch (e) {
         statusDiv.innerText = `❌ Upload failed: ${e.message}`;
         statusDiv.className = "text-xs text-center font-bold mt-3 text-red-400";
@@ -186,6 +205,46 @@ async function runRefresh() {
                 renderPaginationInfo(payload.pagination);
             }
         }
+        // 👉 NEW: VULNERABILITIES GRID LOGIC
+        else if (currentTab === 'vulnerabilities') {
+            const riskLevel = document.getElementById('risk-filter').value;
+            let url = `/api/v1/vulnerabilities/grouped?page=${currentPage}&limit=15&risk=${riskLevel}`;
+            if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
+
+            const res = await fetch(url);
+            const payload = await res.json();
+            
+            if (payload.success && Array.isArray(payload.data)) {
+                const tbody = document.getElementById('table-vulnerabilities-body');
+                tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="4" class="p-8 text-center text-slate-500">No matching threats found.</td></tr>` : '';
+                
+                payload.data.forEach(vuln => {
+                    let badgeColor = "bg-slate-700 text-slate-300 border-slate-600";
+                    let riskName = vuln.risk;
+                    
+                    if (vuln.risk === 'Critical') badgeColor = "bg-red-500/20 text-red-400 border-red-500/30 font-extrabold";
+                    else if (vuln.risk === 'High') badgeColor = "bg-orange-500/20 text-orange-400 border-orange-500/30 font-bold";
+                    else if (vuln.risk === 'Medium') badgeColor = "bg-yellow-500/20 text-yellow-400 border-yellow-500/30 font-bold";
+                    
+                    tbody.innerHTML += `
+                        <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-red-400 transition-all duration-150" onclick="openVulnDetailModal('${vuln._id}')">
+                            <td class="p-4">
+                                <span class="block font-bold text-slate-200">${vuln.vulnerability_name}</span>
+                                <span class="block text-xs font-mono text-slate-400 mt-1">${vuln.cve !== 'None' ? vuln.cve : 'Plugin ID: ' + vuln._id}</span>
+                            </td>
+                            <td class="p-4">
+                                <span class="px-2 py-1 text-[10px] uppercase tracking-wider rounded border ${badgeColor}">${riskName}</span>
+                                <span class="block text-xs font-mono text-slate-400 mt-2">CVSS: ${vuln.cvss}</span>
+                            </td>
+                            <td class="p-4 text-xs text-slate-400 leading-relaxed line-clamp-2">${vuln.synopsis}</td>
+                            <td class="p-4">
+                                <span class="font-bold text-sm text-red-400">${vuln.host_count}</span> <span class="text-xs text-slate-500">IPs Affected</span>
+                            </td>
+                        </tr>`;
+                });
+                renderPaginationInfo(payload.pagination);
+            }
+        }
     } catch (err) { 
         console.error("Refresh sequence halted:", err); 
         document.getElementById('status-badge').innerText = "Data Fetch Failed";
@@ -202,6 +261,7 @@ function renderPaginationInfo(pagination) {
     document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
 }
 
+// SHARED CROSS-LINKING FUNCTIONS
 function jumpToUser(userId) {
     closeModal('detail-modal');
     setTimeout(() => { openUserModal(userId); }, 250);
@@ -212,10 +272,23 @@ function jumpToUserFromApp(userId) {
     setTimeout(() => { openUserModal(userId); }, 250);
 }
 
+function jumpToDeviceFromVuln(assetId) {
+    closeModal('vuln-modal');
+    setTimeout(() => { openDeviceModal(assetId); }, 250);
+}
+
 // --- HARDWARE MODAL ---
-function openDeviceModal(assetId) {
-    const asset = activeHardwareCache.find(item => item._id === assetId);
-    if (!asset) return;
+async function openDeviceModal(assetId) {
+    // Check cache first, if missing (because we jumped from Vulns), fetch it!
+    let asset = activeHardwareCache.find(item => item._id === assetId);
+    if (!asset) {
+        try {
+            const res = await fetch(`/api/v1/assets/${encodeURIComponent(assetId)}`);
+            const payload = await res.json();
+            if (payload.success) asset = payload.data;
+        } catch(e) {}
+    }
+    if (!asset) return alert("Hardware details could not be found.");
 
     document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
     const statusNode = document.getElementById('modal-status');
@@ -429,15 +502,13 @@ async function openUserModal(userId) {
     }
 }
 
-// --- 👉 APP DETAIL MODAL (UPDATED WITH INSTANT FILTERING) ---
+// --- APP DETAIL MODAL ---
 async function openAppModal(appId) {
     const app = activeAppsCache.find(a => a.client_id === appId || a.app_name === appId);
     if (!app) return;
 
     document.getElementById('a-modal-name').innerText = app.app_name || app.name || 'Unknown Software';
     document.getElementById('a-modal-vendor').innerText = app.vendor || 'Third-Party Entity';
-    
-    // Reset the filter dropdown to "All Users" every time the modal opens
     document.getElementById('app-user-role-filter').value = 'All';
 
     openModal('app-modal');
@@ -447,7 +518,7 @@ async function openAppModal(appId) {
     
     loading.style.display = 'block';
     usersList.innerHTML = '';
-    currentAppUsersCache = []; // Clear the old cache
+    currentAppUsersCache = [];
 
     try {
         const res = await fetch(`/api/v1/apps/${encodeURIComponent(appId)}/users`);
@@ -455,8 +526,8 @@ async function openAppModal(appId) {
         loading.style.display = 'none';
 
         if (payload.success && payload.data.length > 0) {
-            currentAppUsersCache = payload.data; // Store the users in memory
-            renderAppUsers(); // Call the renderer to draw them to the screen
+            currentAppUsersCache = payload.data; 
+            renderAppUsers();
         } else {
             usersList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No users found for this application.</li>`;
         }
@@ -465,14 +536,12 @@ async function openAppModal(appId) {
     }
 }
 
-// 👉 NEW: The instant rendering function that reads the dropdown
 function renderAppUsers() {
     const usersList = document.getElementById('a-modal-users-list');
     const filterVal = document.getElementById('app-user-role-filter').value;
     
     usersList.innerHTML = '';
     
-    // Filter the cached array instantly
     const filteredUsers = currentAppUsersCache.filter(grant => {
         if (filterVal === 'All') return true;
         const role = (grant.user_profile && grant.user_profile.role) ? grant.user_profile.role : 'User';
@@ -500,6 +569,123 @@ function renderAppUsers() {
             </li>
         `;
     });
+}
+
+// --- 👉 NEW: VULNERABILITY DETAIL MODAL ---
+async function openVulnDetailModal(pluginId) {
+    openModal('vuln-modal');
+
+    // UI Reset
+    document.getElementById('v-modal-name').innerText = "Loading Threat Data...";
+    document.getElementById('v-modal-cve').innerText = `Plugin ID: ${pluginId}`;
+    document.getElementById('v-modal-risk').innerText = "--";
+    document.getElementById('v-modal-cvss').innerText = "--";
+    document.getElementById('v-modal-synopsis').innerText = "Loading...";
+    document.getElementById('v-modal-desc').innerText = "Loading...";
+    document.getElementById('v-modal-solution').innerText = "Loading...";
+    document.getElementById('v-modal-links').innerHTML = "--";
+    
+    document.getElementById('v-modal-managed-list').innerHTML = `<li class="text-xs text-slate-500 italic">Scanning network...</li>`;
+    document.getElementById('v-modal-rogue-list').innerHTML = `<li class="text-xs text-slate-500 italic">Scanning network...</li>`;
+    document.getElementById('v-modal-managed-count').innerText = "0 IPs";
+    document.getElementById('v-modal-rogue-count').innerText = "0 IPs";
+
+    try {
+        const res = await fetch(`/api/v1/vulnerabilities/plugin/${encodeURIComponent(pluginId)}`);
+        const payload = await res.json();
+        
+        if (payload.success && payload.data.length > 0) {
+            const threat = payload.data[0]; // Core threat data is the same across all hosts for this plugin
+            
+            let badgeColor = "text-slate-300";
+            if (threat.risk === 'Critical') badgeColor = "text-red-400";
+            else if (threat.risk === 'High') badgeColor = "text-orange-400";
+            else if (threat.risk === 'Medium') badgeColor = "text-yellow-400";
+
+            document.getElementById('v-modal-name').innerText = threat.vulnerability_name || 'Unknown Threat';
+            document.getElementById('v-modal-name').className = `text-xl font-bold ${badgeColor}`;
+            document.getElementById('v-modal-cve').innerText = threat.cve !== 'None' ? `CVE: ${threat.cve} (Plugin: ${pluginId})` : `Plugin ID: ${pluginId}`;
+            
+            document.getElementById('v-modal-risk').innerText = threat.risk;
+            document.getElementById('v-modal-risk').className = `text-sm font-bold mt-0.5 block ${badgeColor}`;
+            
+            document.getElementById('v-modal-cvss').innerText = threat.cvss;
+            document.getElementById('v-modal-synopsis').innerText = threat.synopsis || "No synopsis provided.";
+            document.getElementById('v-modal-desc').innerText = threat.description || "No detailed description provided.";
+            document.getElementById('v-modal-solution').innerText = threat.solution || "No remediation steps provided.";
+
+            // Format 'See Also' Links into Badges
+            let linksHtml = '';
+            if (threat.see_also) {
+                const urls = threat.see_also.split('\n').map(u => u.trim()).filter(u => u.startsWith('http'));
+                if (urls.length > 0) {
+                    urls.forEach(u => {
+                        linksHtml += `<a href="${u}" target="_blank" class="inline-flex items-center px-2 py-1 mr-2 mb-2 bg-slate-800 text-cyan-400 hover:bg-slate-700 hover:text-cyan-300 rounded border border-slate-700 text-[10px] uppercase font-bold tracking-wider transition-colors"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg> Reference</a>`;
+                    });
+                } else { linksHtml = "<span class="text-xs text-slate-500 italic">No external references</span>"; }
+            } else { linksHtml = "<span class="text-xs text-slate-500 italic">No external references</span>"; }
+            document.getElementById('v-modal-links').innerHTML = linksHtml;
+
+            // Separate hosts into Managed vs Rogue
+            const managed = [];
+            const rogue = [];
+            
+            payload.data.forEach(row => {
+                if (row.asset_details && row.asset_details._id) {
+                    if (!managed.find(h => h.host_ip === row.host_ip)) managed.push(row);
+                } else {
+                    if (!rogue.find(h => h.host_ip === row.host_ip)) rogue.push(row);
+                }
+            });
+
+            document.getElementById('v-modal-managed-count').innerText = `${managed.length} IPs`;
+            document.getElementById('v-modal-rogue-count').innerText = `${rogue.length} IPs`;
+
+            // Draw Managed
+            const mList = document.getElementById('v-modal-managed-list');
+            mList.innerHTML = '';
+            if (managed.length === 0) {
+                mList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No managed hardware affected.</li>`;
+            } else {
+                managed.forEach(m => {
+                    let asset = m.asset_details;
+                    mList.innerHTML += `
+                        <li onclick="jumpToDeviceFromVuln('${asset._id}')" class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
+                            <div>
+                                <span class="block text-sm font-bold text-cyan-400 group-hover:text-cyan-300">${asset.descriptive_name || 'Unnamed Device'}</span>
+                                <span class="block text-xs font-mono text-slate-400 mt-0.5">${m.host_ip} • ${asset.asset_type || 'Hardware'}</span>
+                            </div>
+                            <svg class="w-4 h-4 text-slate-500 group-hover:text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                        </li>
+                    `;
+                });
+            }
+
+            // Draw Rogue
+            const rList = document.getElementById('v-modal-rogue-list');
+            rList.innerHTML = '';
+            if (rogue.length === 0) {
+                rList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No unmanaged devices detected.</li>`;
+            } else {
+                rogue.forEach(r => {
+                    rList.innerHTML += `
+                        <li class="p-3 bg-orange-900/10 border border-orange-500/20 rounded-lg flex justify-between items-center">
+                            <div>
+                                <span class="block text-sm font-mono font-bold text-orange-400">${r.host_ip}</span>
+                                <span class="block text-[10px] uppercase tracking-wider text-slate-500 mt-0.5">Not found in ITAM Asset DB</span>
+                            </div>
+                            <span class="px-2 py-1 bg-slate-800 text-slate-400 rounded text-[10px] border border-slate-700 font-mono">Port: ${r.port}</span>
+                        </li>
+                    `;
+                });
+            }
+
+        } else {
+            document.getElementById('v-modal-name').innerText = "Data missing from DB";
+        }
+    } catch(e) {
+        document.getElementById('v-modal-name').innerText = "Network Error";
+    }
 }
 
 function openModal(modalId) {

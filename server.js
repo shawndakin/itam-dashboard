@@ -1,6 +1,6 @@
 require('dotenv').config();
 const express = require('express');
-const { MongoClient } = require('mongodb');
+const { MongoClient, ObjectId } = require('mongodb'); // 👉 Added ObjectId for precise hardware fetching
 const path = require('path');
 const multer = require('multer');
 const fs = require('fs');
@@ -55,6 +55,7 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
                     synopsis: data['Synopsis'],
                     description: data['Description'],
                     solution: data['Solution'],
+                    see_also: data['See Also'] || '', // 👉 Added See Also string extraction
                     last_seen: new Date()
                 });
             }
@@ -79,6 +80,83 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
                 res.status(500).json({ success: false, error: err.message });
             }
         });
+});
+
+// --- 👉 NEW ENDPOINT: PURGE NESSUS DATA ---
+app.delete('/api/v1/vulnerabilities', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        const result = await db.collection('vulnerabilities').deleteMany({});
+        res.json({ success: true, message: `Purged ${result.deletedCount} old vulnerability records.` });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- 👉 NEW ENDPOINT: GROUPED VULNERABILITIES FOR MAIN TAB ---
+app.get('/api/v1/vulnerabilities/grouped', async (req, res) => {
+    try {
+        const page = parseInt(req.query.page) || 1;
+        const limit = parseInt(req.query.limit) || 15;
+        const skip = (page - 1) * limit;
+
+        let matchStage = {};
+        if (req.query.risk && req.query.risk !== 'All') matchStage.risk = req.query.risk;
+        if (req.query.search) {
+            const searchRegex = new RegExp(req.query.search, 'i');
+            matchStage.$or = [{ vulnerability_name: searchRegex }, { cve: searchRegex }];
+        }
+
+        const db = mongoClient.db();
+        
+        // Group by Plugin ID, summing the host count
+        const pipeline = [
+            { $match: matchStage },
+            {
+                $group: {
+                    _id: "$plugin_id",
+                    vulnerability_name: { $first: "$vulnerability_name" },
+                    cve: { $first: "$cve" },
+                    cvss: { $first: "$cvss" },
+                    risk: { $first: "$risk" },
+                    synopsis: { $first: "$synopsis" },
+                    host_count: { $sum: 1 }
+                }
+            },
+            { $sort: { cvss: -1, host_count: -1 } }, // Highest CVSS and Most Affected Hosts first
+            { $skip: skip },
+            { $limit: limit }
+        ];
+
+        const data = await db.collection('vulnerabilities').aggregate(pipeline).toArray();
+
+        // Calculate total for pagination
+        const countPipeline = [
+            { $match: matchStage },
+            { $group: { _id: "$plugin_id" } },
+            { $count: "total" }
+        ];
+        const totalResult = await db.collection('vulnerabilities').aggregate(countPipeline).toArray();
+        const total = totalResult.length > 0 ? totalResult[0].total : 0;
+
+        res.json({ success: true, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }, data });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- 👉 NEW ENDPOINT: GET SPECIFIC VULNERABILITY DETAILS & CROSS-REFERENCE HOSTS ---
+app.get('/api/v1/vulnerabilities/plugin/:id', async (req, res) => {
+    try {
+        const targetPlugin = req.params.id;
+        const db = mongoClient.db();
+        
+        const pipeline = [
+            { $match: { plugin_id: targetPlugin } },
+            // Join the hardware asset table to see if we manage this IP!
+            { $lookup: { from: "assets", localField: "host_ip", foreignField: "ip_address", as: "asset_details" } },
+            { $unwind: { path: "$asset_details", preserveNullAndEmptyArrays: true } }
+        ];
+
+        const data = await db.collection('vulnerabilities').aggregate(pipeline).toArray();
+        res.json({ success: true, data });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 // --- ENDPOINT: TABS -> HARDWARE STREAM ---
@@ -128,6 +206,43 @@ app.get('/api/v1/assets', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+// --- 👉 NEW ENDPOINT: GET SINGLE HARDWARE ASSET DYNAMICALLY ---
+// (Required so that jumping from Vulnerability -> Hardware always works, even if not cached)
+app.get('/api/v1/assets/:id', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        let queryId = req.params.id;
+        if(ObjectId.isValid(queryId)) queryId = new ObjectId(queryId);
+
+        const pipeline = [
+            { $match: { _id: queryId } },
+            {
+                $addFields: {
+                    normalized_lookup_emails: {
+                        $cond: {
+                            if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } },
+                            then: [{ $toLower: "$asset_custodian" }],
+                            else: {
+                                $let: {
+                                    vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } },
+                                    in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ]
+                                }
+                            }
+                        }
+                    }
+                }
+            },
+            { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
+            { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } },
+            { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
+        ];
+
+        const data = await db.collection('assets').aggregate(pipeline).toArray();
+        if(data.length > 0) res.json({ success: true, data: data[0] });
+        else res.json({ success: false, error: 'Asset not found.' });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
 // --- ENDPOINT: TABS -> USER DIRECTORY STREAM ---
 app.get('/api/v1/users', async (req, res) => {
     try {
@@ -151,7 +266,7 @@ app.get('/api/v1/users', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 ENDPOINT: TABS -> APPLICATION FOOTPRINT STREAM (UPDATED WITH GROUPING) ---
+// --- ENDPOINT: TABS -> APPLICATION FOOTPRINT STREAM ---
 app.get('/api/v1/apps', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -165,8 +280,6 @@ app.get('/api/v1/apps', async (req, res) => {
         }
 
         const db = mongoClient.db();
-        
-        // Group individual user grants into single, unique Application rows
         const pipeline = [
             { $match: matchStage },
             {
@@ -177,22 +290,17 @@ app.get('/api/v1/apps', async (req, res) => {
                     vendor: { $first: "$vendor" },
                     classification: { $first: "$classification" },
                     last_sync_timestamp: { $max: "$last_sync_seen" },
-                    active_installations: { $sum: 1 } // <--- Counts exact number of users!
+                    active_installations: { $sum: 1 }
                 }
             },
-            { $sort: { active_installations: -1 } }, // Show most popular apps first
+            { $sort: { active_installations: -1 } },
             { $skip: skip },
             { $limit: limit }
         ];
 
         const data = await db.collection('apps').aggregate(pipeline).toArray();
 
-        // Calculate total unique apps for pagination
-        const countPipeline = [
-            { $match: matchStage },
-            { $group: { _id: { $ifNull: ["$client_id", "$app_name"] } } },
-            { $count: "total" }
-        ];
+        const countPipeline = [ { $match: matchStage }, { $group: { _id: { $ifNull: ["$client_id", "$app_name"] } } }, { $count: "total" } ];
         const totalResult = await db.collection('apps').aggregate(countPipeline).toArray();
         const total = totalResult.length > 0 ? totalResult[0].total : 0;
 
@@ -207,7 +315,7 @@ app.get('/api/v1/users/:id', async (req, res) => {
         const db = mongoClient.db();
         const data = await db.collection('users').findOne({ _id: targetUser });
         if (data) res.json({ success: true, data });
-        else res.json({ success: false, error: 'User profile not found in directory.' });
+        else res.json({ success: false, error: 'User profile not found.' });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
@@ -254,22 +362,11 @@ app.get('/api/v1/users/:id/apps', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: GET VULNERABILITIES BY IP ---
-app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
-    try {
-        const targetIp = req.params.ip;
-        const db = mongoClient.db();
-        const data = await db.collection('vulnerabilities').find({ host_ip: targetIp }).toArray();
-        res.json({ success: true, data });
-    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
-});
-
 // --- ENDPOINT: GET USERS BY APP ID ---
 app.get('/api/v1/apps/:id/users', async (req, res) => {
     try {
         const targetApp = req.params.id;
         const db = mongoClient.db();
-        
         const pipeline = [
             { $match: { $or: [{ client_id: targetApp }, { app_name: targetApp }] } },
             { $lookup: { from: "users", localField: "user_email", foreignField: "_id", as: "user_profile" } },
@@ -277,6 +374,16 @@ app.get('/api/v1/apps/:id/users', async (req, res) => {
         ];
 
         const data = await db.collection('apps').aggregate(pipeline).toArray();
+        res.json({ success: true, data });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- ENDPOINT: GET VULNERABILITIES BY IP ---
+app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
+    try {
+        const targetIp = req.params.ip;
+        const db = mongoClient.db();
+        const data = await db.collection('vulnerabilities').find({ host_ip: targetIp }).toArray();
         res.json({ success: true, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
