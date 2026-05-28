@@ -260,6 +260,7 @@ function renderPaginationInfo(pagination) {
     document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
 }
 
+// 👉 SHARED CROSS-LINKING FUNCTIONS
 function jumpToUser(userId) {
     closeModal('detail-modal');
     setTimeout(() => { openUserModal(userId); }, 250);
@@ -275,6 +276,13 @@ function jumpToDeviceFromVuln(assetId) {
     setTimeout(() => { openDeviceModal(assetId); }, 250);
 }
 
+// 👉 NEW: Jump from Hardware Detail to Vulnerability Detail
+function jumpToVulnFromDevice(pluginId) {
+    closeModal('detail-modal');
+    setTimeout(() => { openVulnDetailModal(pluginId); }, 250);
+}
+
+// --- HARDWARE MODAL ---
 async function openDeviceModal(assetId) {
     let asset = activeHardwareCache.find(item => item._id === assetId);
     if (!asset) {
@@ -365,14 +373,18 @@ async function openDeviceModal(assetId) {
                         else if (v.risk === 'High') badgeColor = "bg-orange-500/20 text-orange-400 border-orange-500/30";
                         else if (v.risk === 'Medium') badgeColor = "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
                         
+                        // 👉 FIXED: Made this div clickable and added hover styling to visually indicate it's a link
                         vulnContainer.innerHTML += `
-                            <div class="p-3 bg-slate-900/40 rounded-xl border border-slate-800 flex flex-col">
+                            <div onclick="jumpToVulnFromDevice('${v.plugin_id}')" class="p-3 bg-slate-900/40 hover:bg-slate-800/80 rounded-xl border border-slate-800 flex flex-col cursor-pointer transition-colors group">
                                 <div class="flex justify-between items-start mb-1">
-                                    <span class="text-sm font-bold text-slate-200 pr-2">${v.vulnerability_name || 'Vulnerability'}</span>
+                                    <span class="text-sm font-bold text-slate-200 group-hover:text-red-400 transition-colors pr-2 flex items-center">
+                                        ${v.vulnerability_name || 'Vulnerability'}
+                                        <svg class="w-3.5 h-3.5 ml-1.5 opacity-0 group-hover:opacity-100 transition-opacity" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
+                                    </span>
                                     <span class="px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider rounded border whitespace-nowrap ${badgeColor}">${v.risk}</span>
                                 </div>
                                 <span class="text-xs text-slate-400 font-mono mb-2">${v.cve !== 'None' ? v.cve : 'Plugin ID: ' + v.plugin_id} • CVSS: ${v.cvss}</span>
-                                <span class="text-xs text-slate-500 line-clamp-2 hover:line-clamp-none cursor-pointer transition-all" title="Click to expand full synopsis">${v.synopsis}</span>
+                                <span class="text-xs text-slate-500 line-clamp-2 hover:line-clamp-none transition-all">${v.synopsis}</span>
                             </div>
                         `;
                     });
@@ -395,6 +407,7 @@ async function openDeviceModal(assetId) {
     openModal('detail-modal');
 }
 
+// --- USER PROFILE MODAL ---
 async function openUserModal(userId) {
     let user = activeUsersCache.find(u => u._id === userId);
     
@@ -565,6 +578,7 @@ function renderAppUsers() {
     });
 }
 
+// --- VULNERABILITY DETAIL MODAL ---
 async function openVulnDetailModal(pluginId) {
     openModal('vuln-modal');
 
