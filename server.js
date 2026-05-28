@@ -1,6 +1,6 @@
 require('dotenv').config();
 const express = require('express');
-const { MongoClient, ObjectId } = require('mongodb'); // 👉 Added ObjectId for precise hardware fetching
+const { MongoClient, ObjectId } = require('mongodb');
 const path = require('path');
 const multer = require('multer');
 const fs = require('fs');
@@ -55,7 +55,7 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
                     synopsis: data['Synopsis'],
                     description: data['Description'],
                     solution: data['Solution'],
-                    see_also: data['See Also'] || '', // 👉 Added See Also string extraction
+                    see_also: data['See Also'] || '',
                     last_seen: new Date()
                 });
             }
@@ -82,7 +82,6 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
         });
 });
 
-// --- 👉 NEW ENDPOINT: PURGE NESSUS DATA ---
 app.delete('/api/v1/vulnerabilities', async (req, res) => {
     try {
         const db = mongoClient.db();
@@ -91,7 +90,6 @@ app.delete('/api/v1/vulnerabilities', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 NEW ENDPOINT: GROUPED VULNERABILITIES FOR MAIN TAB ---
 app.get('/api/v1/vulnerabilities/grouped', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -106,8 +104,6 @@ app.get('/api/v1/vulnerabilities/grouped', async (req, res) => {
         }
 
         const db = mongoClient.db();
-        
-        // Group by Plugin ID, summing the host count
         const pipeline = [
             { $match: matchStage },
             {
@@ -121,19 +117,13 @@ app.get('/api/v1/vulnerabilities/grouped', async (req, res) => {
                     host_count: { $sum: 1 }
                 }
             },
-            { $sort: { cvss: -1, host_count: -1 } }, // Highest CVSS and Most Affected Hosts first
+            { $sort: { cvss: -1, host_count: -1 } },
             { $skip: skip },
             { $limit: limit }
         ];
 
         const data = await db.collection('vulnerabilities').aggregate(pipeline).toArray();
-
-        // Calculate total for pagination
-        const countPipeline = [
-            { $match: matchStage },
-            { $group: { _id: "$plugin_id" } },
-            { $count: "total" }
-        ];
+        const countPipeline = [ { $match: matchStage }, { $group: { _id: "$plugin_id" } }, { $count: "total" } ];
         const totalResult = await db.collection('vulnerabilities').aggregate(countPipeline).toArray();
         const total = totalResult.length > 0 ? totalResult[0].total : 0;
 
@@ -141,15 +131,12 @@ app.get('/api/v1/vulnerabilities/grouped', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 NEW ENDPOINT: GET SPECIFIC VULNERABILITY DETAILS & CROSS-REFERENCE HOSTS ---
 app.get('/api/v1/vulnerabilities/plugin/:id', async (req, res) => {
     try {
         const targetPlugin = req.params.id;
         const db = mongoClient.db();
-        
         const pipeline = [
             { $match: { plugin_id: targetPlugin } },
-            // Join the hardware asset table to see if we manage this IP!
             { $lookup: { from: "assets", localField: "host_ip", foreignField: "ip_address", as: "asset_details" } },
             { $unwind: { path: "$asset_details", preserveNullAndEmptyArrays: true } }
         ];
@@ -206,14 +193,53 @@ app.get('/api/v1/assets', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 NEW ENDPOINT: GET SINGLE HARDWARE ASSET DYNAMICALLY ---
-// (Required so that jumping from Vulnerability -> Hardware always works, even if not cached)
-app.get('/api/v1/assets/:id', async (req, res) => {
+// --- 👉 NEW: ADD A MANUAL HARDWARE ASSET ---
+app.post('/api/v1/assets', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        const newAsset = {
+            descriptive_name: req.body.descriptive_name || 'Manual Device',
+            asset_type: req.body.asset_type || 'Unclassified',
+            model: req.body.model || 'Unknown',
+            asset_custodian: req.body.asset_custodian || '',
+            serial_number: req.body.serial_number || '',
+            mac_address: req.body.mac_address || '',
+            ip_address: req.body.ip_address || '',
+            device_status: 'Online', 
+            source: 'manual', // 👉 CRUCIAL: Protects it from sync overrides and allows safe deletion
+            created_at: new Date()
+        };
+        const result = await db.collection('assets').insertOne(newAsset);
+        res.json({ success: true, data: result });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- 👉 NEW: DELETE A MANUAL HARDWARE ASSET ---
+app.delete('/api/v1/assets/:id', async (req, res) => {
     try {
         const db = mongoClient.db();
         const queryId = req.params.id;
         
-        // 👉 FIX: Check for BOTH String and ObjectId to prevent data type mismatches!
+        let matchConditions = [{ _id: queryId }];
+        if (ObjectId.isValid(queryId)) matchConditions.push({ _id: new ObjectId(queryId) });
+
+        // Verify it exists and is allowed to be deleted
+        const asset = await db.collection('assets').findOne({ $or: matchConditions });
+        if (!asset) return res.status(404).json({ success: false, error: 'Asset not found.' });
+        
+        if (asset.source !== 'manual') {
+            return res.status(403).json({ success: false, error: 'Cannot delete automated system assets.' });
+        }
+
+        await db.collection('assets').deleteOne({ $or: matchConditions });
+        res.json({ success: true, message: 'Device successfully deleted.' });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+app.get('/api/v1/assets/:id', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        const queryId = req.params.id;
         let matchConditions = [{ _id: queryId }];
         if (ObjectId.isValid(queryId)) {
             matchConditions.push({ _id: new ObjectId(queryId) });
@@ -248,7 +274,6 @@ app.get('/api/v1/assets/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: TABS -> USER DIRECTORY STREAM ---
 app.get('/api/v1/users', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -271,7 +296,6 @@ app.get('/api/v1/users', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: TABS -> APPLICATION FOOTPRINT STREAM ---
 app.get('/api/v1/apps', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -304,7 +328,6 @@ app.get('/api/v1/apps', async (req, res) => {
         ];
 
         const data = await db.collection('apps').aggregate(pipeline).toArray();
-
         const countPipeline = [ { $match: matchStage }, { $group: { _id: { $ifNull: ["$client_id", "$app_name"] } } }, { $count: "total" } ];
         const totalResult = await db.collection('apps').aggregate(countPipeline).toArray();
         const total = totalResult.length > 0 ? totalResult[0].total : 0;
@@ -313,7 +336,6 @@ app.get('/api/v1/apps', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: GET SINGLE DIRECTORY USER BY EMAIL ---
 app.get('/api/v1/users/:id', async (req, res) => {
     try {
         const targetUser = String(req.params.id).toLowerCase();
@@ -324,7 +346,6 @@ app.get('/api/v1/users/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: GET ASSETS BY USER EMAIL ---
 app.get('/api/v1/users/:id/devices', async (req, res) => {
     try {
         const targetUser = String(req.params.id).toLowerCase();
@@ -357,7 +378,6 @@ app.get('/api/v1/users/:id/devices', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: GET APPS BY USER EMAIL ---
 app.get('/api/v1/users/:id/apps', async (req, res) => {
     try {
         const targetUser = String(req.params.id).toLowerCase();
@@ -367,7 +387,6 @@ app.get('/api/v1/users/:id/apps', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: GET USERS BY APP ID ---
 app.get('/api/v1/apps/:id/users', async (req, res) => {
     try {
         const targetApp = req.params.id;
@@ -383,7 +402,6 @@ app.get('/api/v1/apps/:id/users', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: GET VULNERABILITIES BY IP ---
 app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
     try {
         const targetIp = req.params.ip;

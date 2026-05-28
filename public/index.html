@@ -66,6 +66,11 @@
 
             <div class="flex items-center space-x-4">
                 <div id="hardware-subfilters" class="flex items-center space-x-4">
+                    <button onclick="openAddAssetModal()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-md shadow transition-colors flex items-center border border-cyan-500/50">
+                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
+                        New Device
+                    </button>
+                    
                     <div class="flex items-center space-x-2">
                         <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
                         <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
@@ -188,29 +193,48 @@
         </div>
     </div>
 
-    <div id="import-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('import-modal')">
-        <div class="glass-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+    <div id="add-asset-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('add-asset-modal')">
+        <div class="glass-card w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
             <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
                 <div>
-                    <h3 class="text-xl font-bold text-cyan-400">Data Importer</h3>
-                    <p class="text-xs text-slate-400 mt-1">Upload external security metrics</p>
+                    <h3 class="text-xl font-bold text-cyan-400">Add Manual Asset</h3>
+                    <p class="text-xs text-slate-400 mt-1">Deploy an unmanaged device into inventory</p>
                 </div>
-                <button onclick="closeModal('import-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                <button onclick="closeModal('add-asset-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
                     <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
                 </button>
             </div>
             
-            <div class="p-6 space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-slate-300 mb-2">Nessus Vulnerability Scan (.csv)</label>
-                    <input type="file" id="nessus-file" accept=".csv" class="block w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-cyan-500/10 file:text-cyan-400 hover:file:bg-cyan-500/20 cursor-pointer border border-slate-700 rounded-md p-2 bg-slate-900/40">
+            <form onsubmit="saveAsset(event)" class="p-6 space-y-4">
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="col-span-2">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Descriptive Name *</label>
+                        <input type="text" id="add-name" required placeholder="e.g. Breakroom Apple TV" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">IP Address *</label>
+                        <input type="text" id="add-ip" required placeholder="10.x.x.x" class="w-full bg-slate-900/50 text-cyan-400 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">MAC Address</label>
+                        <input type="text" id="add-mac" placeholder="XX:XX:XX:XX:XX:XX" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Device Type</label>
+                        <input type="text" id="add-type" placeholder="e.g. Smart TV" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Custodian Email</label>
+                        <input type="email" id="add-custodian" placeholder="user@nctschools.org" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
                 </div>
-                <button onclick="uploadNessusData()" class="w-full py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-md font-semibold transition-colors shadow-lg shadow-cyan-500/20 mb-2">Upload & Process</button>
-                
-                <button onclick="purgeNessusData()" class="w-full py-2 bg-slate-800 hover:bg-red-900/40 text-red-400 border border-red-500/30 rounded-md text-xs font-semibold transition-colors">⚠️ Purge Old Security Data</button>
-                
-                <div id="upload-status" class="text-xs text-center font-mono mt-3 text-slate-400">Awaiting file selection...</div>
-            </div>
+                <div class="pt-4 flex justify-end space-x-3">
+                    <button type="button" onclick="closeModal('add-asset-modal')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-medium transition-colors">Cancel</button>
+                    <button type="submit" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg transition-colors flex items-center">
+                        Save Asset
+                    </button>
+                </div>
+            </form>
         </div>
     </div>
 
@@ -265,7 +289,13 @@
                     </div>
                 </div>
             </div>
-            <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
+            
+            <div class="p-4 bg-slate-800/40 border-t border-slate-700 flex justify-between items-center">
+                <button id="delete-device-btn" class="px-4 py-2 bg-red-900/40 hover:bg-red-800 text-red-400 border border-red-500/30 rounded-lg text-xs font-bold transition-colors hidden flex items-center">
+                    <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
+                    Delete Manual Asset
+                </button>
+                <div class="flex-grow"></div>
                 <button onclick="closeModal('detail-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Details</button>
             </div>
         </div>
@@ -410,6 +440,30 @@
             </div>
             <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
                 <button onclick="closeModal('vuln-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Threat Details</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="import-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('import-modal')">
+        <div class="glass-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 class="text-xl font-bold text-cyan-400">Data Importer</h3>
+                    <p class="text-xs text-slate-400 mt-1">Upload external security metrics</p>
+                </div>
+                <button onclick="closeModal('import-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Nessus Vulnerability Scan (.csv)</label>
+                    <input type="file" id="nessus-file" accept=".csv" class="block w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-cyan-500/10 file:text-cyan-400 hover:file:bg-cyan-500/20 cursor-pointer border border-slate-700 rounded-md p-2 bg-slate-900/40">
+                </div>
+                <button onclick="uploadNessusData()" class="w-full py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-md font-semibold transition-colors shadow-lg shadow-cyan-500/20 mb-2">Upload & Process</button>
+                <button onclick="purgeNessusData()" class="w-full py-2 bg-slate-800 hover:bg-red-900/40 text-red-400 border border-red-500/30 rounded-md text-xs font-semibold transition-colors">⚠️ Purge Old Security Data</button>
+                <div id="upload-status" class="text-xs text-center font-mono mt-3 text-slate-400">Awaiting file selection...</div>
             </div>
         </div>
     </div>

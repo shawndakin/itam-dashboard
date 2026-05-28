@@ -36,6 +36,63 @@ function switchTab(targetTab) {
 function resetPaginationAndRefresh() { currentPage = 1; runRefresh(); }
 function changePage(dir) { if ((dir===-1 && currentPage>1) || (dir===1 && currentPage<totalPages)) { currentPage+=dir; runRefresh(); } }
 
+// --- 👉 NEW: MANUAL ASSET MANAGEMENT FUNCTIONS ---
+function openAddAssetModal(prefillIp = '') {
+    document.getElementById('add-name').value = '';
+    document.getElementById('add-ip').value = prefillIp;
+    document.getElementById('add-mac').value = '';
+    document.getElementById('add-type').value = '';
+    document.getElementById('add-custodian').value = '';
+    openModal('add-asset-modal');
+}
+
+function jumpToPromoteRogue(ip) {
+    closeModal('vuln-modal');
+    setTimeout(() => { openAddAssetModal(ip); }, 250);
+}
+
+async function saveAsset(event) {
+    event.preventDefault(); // Stop page reload
+    
+    const payload = {
+        descriptive_name: document.getElementById('add-name').value,
+        ip_address: document.getElementById('add-ip').value,
+        mac_address: document.getElementById('add-mac').value,
+        asset_type: document.getElementById('add-type').value,
+        asset_custodian: document.getElementById('add-custodian').value
+    };
+
+    try {
+        const res = await fetch('/api/v1/assets', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        
+        if (data.success) {
+            closeModal('add-asset-modal');
+            runRefresh(); 
+        } else { alert("Failed to save asset: " + data.error); }
+    } catch(e) { alert("Network error while saving asset."); }
+}
+
+async function deleteAsset(assetId) {
+    if (!confirm("Are you sure you want to permanently delete this manual asset?")) return;
+    
+    try {
+        const res = await fetch(`/api/v1/assets/${encodeURIComponent(assetId)}`, { method: 'DELETE' });
+        const data = await res.json();
+        
+        if (data.success) {
+            closeModal('detail-modal');
+            runRefresh();
+        } else {
+            alert("Failed to delete: " + data.error);
+        }
+    } catch(e) { alert("Network error while deleting asset."); }
+}
+
 async function purgeNessusData() {
     if(!confirm("Are you sure you want to delete all Vulnerability data? You will need to upload a fresh Nessus CSV scan immediately after.")) return;
     
@@ -138,9 +195,13 @@ async function runRefresh() {
                         else vulnHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Secure</span>`;
                     }
 
+                    // Show a little manual badge icon if it's user-created
+                    let nameDisplay = item.descriptive_name || 'N/A';
+                    if (item.source === 'manual') nameDisplay += ` <span title="Manually Entered Asset" class="ml-1 text-[10px] bg-slate-700 px-1 py-0.5 rounded border border-slate-600">✋</span>`;
+
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-cyan-400 transition-all duration-150" onclick="openDeviceModal('${item._id}')">
-                            <td class="p-4 font-semibold text-slate-100">${item.descriptive_name || 'N/A'}</td>
+                            <td class="p-4 font-semibold text-slate-100 flex items-center">${nameDisplay}</td>
                             <td class="p-4 text-emerald-400 text-sm font-medium">${custodian}</td>
                             <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
                             <td class="p-4 text-slate-300">${item.model || 'Unknown'}</td>
@@ -260,7 +321,6 @@ function renderPaginationInfo(pagination) {
     document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
 }
 
-// 👉 SHARED CROSS-LINKING FUNCTIONS
 function jumpToUser(userId) {
     closeModal('detail-modal');
     setTimeout(() => { openUserModal(userId); }, 250);
@@ -276,7 +336,6 @@ function jumpToDeviceFromVuln(assetId) {
     setTimeout(() => { openDeviceModal(assetId); }, 250);
 }
 
-// 👉 NEW: Jump from Hardware Detail to Vulnerability Detail
 function jumpToVulnFromDevice(pluginId) {
     closeModal('detail-modal');
     setTimeout(() => { openVulnDetailModal(pluginId); }, 250);
@@ -348,6 +407,15 @@ async function openDeviceModal(assetId) {
         } else { box1.classList.add('hidden'); box2.classList.add('hidden'); }
     }
 
+    // 👉 NEW: Control Delete Button Visibility Based on Source
+    const delBtn = document.getElementById('delete-device-btn');
+    if (asset.source === 'manual') {
+        delBtn.classList.remove('hidden');
+        delBtn.onclick = () => deleteAsset(asset._id);
+    } else {
+        delBtn.classList.add('hidden');
+    }
+
     const vulnLoading = document.getElementById('modal-vuln-loading');
     const vulnContainer = document.getElementById('modal-vuln-container');
     const vulnEmpty = document.getElementById('modal-vuln-empty');
@@ -373,7 +441,6 @@ async function openDeviceModal(assetId) {
                         else if (v.risk === 'High') badgeColor = "bg-orange-500/20 text-orange-400 border-orange-500/30";
                         else if (v.risk === 'Medium') badgeColor = "bg-yellow-500/20 text-yellow-400 border-yellow-500/30";
                         
-                        // 👉 FIXED: Made this div clickable and added hover styling to visually indicate it's a link
                         vulnContainer.innerHTML += `
                             <div onclick="jumpToVulnFromDevice('${v.plugin_id}')" class="p-3 bg-slate-900/40 hover:bg-slate-800/80 rounded-xl border border-slate-800 flex flex-col cursor-pointer transition-colors group">
                                 <div class="flex justify-between items-start mb-1">
@@ -664,6 +731,7 @@ async function openVulnDetailModal(pluginId) {
                 });
             }
 
+            // 👉 NEW: Updated Rogue Devices with Promote Action
             const rList = document.getElementById('v-modal-rogue-list');
             rList.innerHTML = '';
             if (rogue.length === 0) {
@@ -671,12 +739,14 @@ async function openVulnDetailModal(pluginId) {
             } else {
                 rogue.forEach(r => {
                     rList.innerHTML += `
-                        <li class="p-3 bg-orange-900/10 border border-orange-500/20 rounded-lg flex justify-between items-center">
+                        <li class="p-3 bg-orange-900/10 border border-orange-500/20 rounded-lg flex justify-between items-center group">
                             <div>
                                 <span class="block text-sm font-mono font-bold text-orange-400">${r.host_ip}</span>
                                 <span class="block text-[10px] uppercase tracking-wider text-slate-500 mt-0.5">Not found in ITAM Asset DB</span>
                             </div>
-                            <span class="px-2 py-1 bg-slate-800 text-slate-400 rounded text-[10px] border border-slate-700 font-mono">Port: ${r.port}</span>
+                            <button onclick="jumpToPromoteRogue('${r.host_ip}')" class="px-2 py-1 bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/40 rounded text-[10px] border border-cyan-500/30 font-bold uppercase transition-colors opacity-0 group-hover:opacity-100 flex items-center">
+                                Promote <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </button>
                         </li>
                     `;
                 });
