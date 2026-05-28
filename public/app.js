@@ -173,13 +173,14 @@ async function runRefresh() {
                 
                 payload.data.forEach(app => {
                     let identifier = app.client_id || app.app_name;
-                    // 👉 NEW: Made App rows clickable!
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-emerald-400 transition-all duration-150" onclick="openAppModal('${identifier}')">
                             <td class="p-4 font-bold text-slate-200">${app.app_name || app.name || 'Unknown Software'}</td>
                             <td class="p-4 text-slate-300 text-sm">${app.vendor || 'Third-Party Entity'}</td>
                             <td class="p-4"><span class="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-400 border border-slate-700">${app.classification || 'Productivity'}</span></td>
-                            <td class="p-4 font-semibold text-xs text-emerald-400">${app.total_seats || app.active_installations || Math.floor(Math.random() * 50) + 1} Active Links</td>
+                            
+                            <td class="p-4 font-semibold text-xs text-emerald-400">${app.active_installations || 1} Active Links</td>
+                            
                             <td class="p-4 text-slate-500 text-xs">${app.last_sync_timestamp ? new Date(app.last_sync_timestamp).toLocaleDateString() : 'Current'}</td>
                         </tr>`;
                 });

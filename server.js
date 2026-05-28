@@ -10,7 +10,6 @@ const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
 
-// Configure multer to temporarily store uploaded CSVs in an 'uploads' folder
 const upload = multer({ dest: 'uploads/' });
 
 if (!MONGO_URI) {
@@ -40,8 +39,6 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
     if (!req.file) return res.status(400).json({ success: false, error: "No file was uploaded." });
 
     const results = [];
-    
-    // Stream and parse the uploaded CSV
     fs.createReadStream(req.file.path)
         .pipe(csv())
         .on('data', (data) => {
@@ -66,10 +63,8 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
             try {
                 const db = mongoClient.db();
                 const vulnsColl = db.collection('vulnerabilities');
-                let newCount = 0;
-                let updateCount = 0;
+                let newCount = 0, updateCount = 0;
 
-                // Process Upserts
                 for (const item of results) {
                     const filter = { host_ip: item.host_ip, plugin_id: item.plugin_id, port: item.port };
                     const result = await vulnsColl.updateOne(filter, { $set: item }, { upsert: true });
@@ -77,9 +72,7 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
                     else if (result.modifiedCount > 0) updateCount++;
                 }
 
-                // Delete the temporary file from the server
                 fs.unlinkSync(req.file.path);
-
                 res.json({ success: true, message: `Successfully processed ${results.length} vulnerability records! (New: ${newCount}, Updated: ${updateCount})` });
             } catch (err) {
                 fs.unlinkSync(req.file.path);
@@ -88,7 +81,7 @@ app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) 
         });
 });
 
-// --- ENDPOINT: TABS -> HARDWARE STREAM (WITH VULN LOOKUP) ---
+// --- ENDPOINT: TABS -> HARDWARE STREAM ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -121,10 +114,8 @@ app.get('/api/v1/assets', async (req, res) => {
                     }
                 }
             },
-            // Join Directory Profile
             { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
             { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } },
-            // Join Nessus Vulnerabilities directly to the hardware row via IP Address
             { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
         ];
 
@@ -160,22 +151,50 @@ app.get('/api/v1/users', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: TABS -> APPLICATION FOOTPRINT STREAM ---
+// --- 👉 ENDPOINT: TABS -> APPLICATION FOOTPRINT STREAM (UPDATED WITH GROUPING) ---
 app.get('/api/v1/apps', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
         const limit = parseInt(req.query.limit) || 15;
         const skip = (page - 1) * limit;
 
-        let query = {};
+        let matchStage = {};
         if (req.query.search) {
             const searchRegex = new RegExp(req.query.search, 'i');
-            query.$or = [{ app_name: searchRegex }, { name: searchRegex }, { vendor: searchRegex }, { classification: searchRegex }];
+            matchStage.$or = [{ app_name: searchRegex }, { name: searchRegex }, { vendor: searchRegex }, { classification: searchRegex }];
         }
 
         const db = mongoClient.db();
-        const data = await db.collection('apps').find(query).skip(skip).limit(limit).toArray();
-        const total = await db.collection('apps').countDocuments(query);
+        
+        // Group individual user grants into single, unique Application rows
+        const pipeline = [
+            { $match: matchStage },
+            {
+                $group: {
+                    _id: { $ifNull: ["$client_id", "$app_name"] },
+                    app_name: { $first: "$app_name" },
+                    client_id: { $first: "$client_id" },
+                    vendor: { $first: "$vendor" },
+                    classification: { $first: "$classification" },
+                    last_sync_timestamp: { $max: "$last_sync_seen" },
+                    active_installations: { $sum: 1 } // <--- Counts exact number of users!
+                }
+            },
+            { $sort: { active_installations: -1 } }, // Show most popular apps first
+            { $skip: skip },
+            { $limit: limit }
+        ];
+
+        const data = await db.collection('apps').aggregate(pipeline).toArray();
+
+        // Calculate total unique apps for pagination
+        const countPipeline = [
+            { $match: matchStage },
+            { $group: { _id: { $ifNull: ["$client_id", "$app_name"] } } },
+            { $count: "total" }
+        ];
+        const totalResult = await db.collection('apps').aggregate(countPipeline).toArray();
+        const total = totalResult.length > 0 ? totalResult[0].total : 0;
 
         res.json({ success: true, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
@@ -187,18 +206,16 @@ app.get('/api/v1/users/:id', async (req, res) => {
         const targetUser = String(req.params.id).toLowerCase();
         const db = mongoClient.db();
         const data = await db.collection('users').findOne({ _id: targetUser });
-        
         if (data) res.json({ success: true, data });
         else res.json({ success: false, error: 'User profile not found in directory.' });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: GET ASSETS BY USER EMAIL (WITH VULN LOOKUP) ---
+// --- ENDPOINT: GET ASSETS BY USER EMAIL ---
 app.get('/api/v1/users/:id/devices', async (req, res) => {
     try {
         const targetUser = String(req.params.id).toLowerCase();
         const db = mongoClient.db();
-        
         const pipeline = [
             {
                 $addFields: {
@@ -219,7 +236,6 @@ app.get('/api/v1/users/:id/devices', async (req, res) => {
             { $match: { normalized_lookup_emails: targetUser } },
             { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
             { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } },
-            // Join the Nessus Vulnerabilities so they show inside the user profile too
             { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
         ];
 
@@ -248,13 +264,12 @@ app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 ENDPOINT: GET USERS BY APP ID ---
+// --- ENDPOINT: GET USERS BY APP ID ---
 app.get('/api/v1/apps/:id/users', async (req, res) => {
     try {
         const targetApp = req.params.id;
         const db = mongoClient.db();
         
-        // Find all grants matching the client_id or app_name, and join the directory profiles
         const pipeline = [
             { $match: { $or: [{ client_id: targetApp }, { app_name: targetApp }] } },
             { $lookup: { from: "users", localField: "user_email", foreignField: "_id", as: "user_profile" } },
