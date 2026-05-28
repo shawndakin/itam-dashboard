@@ -3,6 +3,7 @@ let currentPage = 1;
 let totalPages = 1;
 let activeHardwareCache = [];
 let activeUsersCache = [];
+let activeAppsCache = []; // 👉 Added Apps Cache
 
 function switchTab(targetTab) {
     currentTab = targetTab;
@@ -166,12 +167,15 @@ async function runRefresh() {
             const res = await fetch(url);
             const payload = await res.json();
             if (payload.success && Array.isArray(payload.data)) {
+                activeAppsCache = payload.data; // Cache apps
                 const tbody = document.getElementById('table-apps-body');
                 tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="5" class="p-8 text-center text-slate-500">No matching application keys found.</td></tr>` : '';
                 
                 payload.data.forEach(app => {
+                    let identifier = app.client_id || app.app_name;
+                    // 👉 NEW: Made App rows clickable!
                     tbody.innerHTML += `
-                        <tr class="hover:bg-slate-700/30 transition-colors">
+                        <tr class="hover:bg-slate-700/40 cursor-pointer border-l-2 border-transparent hover:border-emerald-400 transition-all duration-150" onclick="openAppModal('${identifier}')">
                             <td class="p-4 font-bold text-slate-200">${app.app_name || app.name || 'Unknown Software'}</td>
                             <td class="p-4 text-slate-300 text-sm">${app.vendor || 'Third-Party Entity'}</td>
                             <td class="p-4"><span class="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-400 border border-slate-700">${app.classification || 'Productivity'}</span></td>
@@ -186,7 +190,6 @@ async function runRefresh() {
         console.error("Refresh sequence halted:", err); 
         document.getElementById('status-badge').innerText = "Data Fetch Failed";
         document.getElementById('status-badge').className = "px-3 py-1 rounded-full text-xs font-semibold bg-red-500/10 text-red-400 border border-red-500/20 animate-pulse";
-        document.getElementById('sync-clock').innerText = err.message || "Check Browser Console for Details";
     }
 }
 
@@ -199,11 +202,18 @@ function renderPaginationInfo(pagination) {
     document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
 }
 
+// 👉 SHARED CROSS-LINKING FUNCTIONS
 function jumpToUser(userId) {
     closeModal('detail-modal');
     setTimeout(() => { openUserModal(userId); }, 250);
 }
 
+function jumpToUserFromApp(userId) {
+    closeModal('app-modal');
+    setTimeout(() => { openUserModal(userId); }, 250);
+}
+
+// --- HARDWARE MODAL ---
 function openDeviceModal(assetId) {
     const asset = activeHardwareCache.find(item => item._id === assetId);
     if (!asset) return;
@@ -317,6 +327,7 @@ function openDeviceModal(assetId) {
     openModal('detail-modal');
 }
 
+// --- USER PROFILE MODAL ---
 async function openUserModal(userId) {
     let user = activeUsersCache.find(u => u._id === userId);
     
@@ -396,13 +407,17 @@ async function openUserModal(userId) {
         if (appPayload.success && appPayload.data.length > 0) {
             appPayload.data.forEach(app => {
                 const scopeCount = app.scopes ? app.scopes.length : 0;
+                let identifier = app.client_id || app.app_name;
+                
+                // 👉 Updated to loop back to the App Modal
                 appsList.innerHTML += `
-                    <li onclick="alert('OAuth Client ID: ${app.client_id}')" 
+                    <li onclick="closeModal('user-modal'); setTimeout(() => openAppModal('${identifier}'), 250);" 
                         class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
                         <div>
                             <span class="block text-sm font-bold text-emerald-400 group-hover:text-emerald-300">${app.app_name || app.name || 'Unknown Application'}</span>
                             <span class="block text-xs text-slate-400">Google Workspace OAuth • ${scopeCount} Active API Scopes</span>
                         </div>
+                        <svg class="w-4 h-4 text-slate-500 group-hover:text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
                     </li>
                 `;
             });
@@ -416,6 +431,53 @@ async function openUserModal(userId) {
     }
 }
 
+// --- 👉 NEW: APP DETAIL MODAL ---
+async function openAppModal(appId) {
+    const app = activeAppsCache.find(a => a.client_id === appId || a.app_name === appId);
+    if (!app) return;
+
+    document.getElementById('a-modal-name').innerText = app.app_name || app.name || 'Unknown Software';
+    document.getElementById('a-modal-vendor').innerText = app.vendor || 'Third-Party Entity';
+
+    openModal('app-modal');
+
+    const usersList = document.getElementById('a-modal-users-list');
+    const loading = document.getElementById('a-modal-users-loading');
+    loading.style.display = 'block';
+    usersList.innerHTML = '';
+
+    try {
+        const res = await fetch(`/api/v1/apps/${encodeURIComponent(appId)}/users`);
+        const payload = await res.json();
+        loading.style.display = 'none';
+
+        if (payload.success && payload.data.length > 0) {
+            payload.data.forEach(grant => {
+                const email = grant.user_email || 'Unknown User';
+                const profile = grant.user_profile || {};
+                const role = profile.role || 'User';
+                const roleStyle = role === 'Staff' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-purple-500/10 text-purple-400 border border-purple-500/20';
+
+                // Allows clicking the user inside the app view to instantly jump back to their full directory profile!
+                usersList.innerHTML += `
+                    <li onclick="jumpToUserFromApp('${email}')" class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
+                        <div>
+                            <span class="block text-sm font-bold text-blue-400 group-hover:text-blue-300">${email}</span>
+                            <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-medium ${roleStyle}">${role}</span>
+                        </div>
+                        <svg class="w-4 h-4 text-slate-500 group-hover:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                    </li>
+                `;
+            });
+        } else {
+            usersList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No users found for this application.</li>`;
+        }
+    } catch (e) {
+        loading.innerText = "Connection error while fetching users.";
+    }
+}
+
+// Unified Modal State Handlers
 function openModal(modalId) {
     const targetModal = document.getElementById(modalId);
     targetModal.classList.remove('hidden');
