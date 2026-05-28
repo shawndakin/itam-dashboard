@@ -3,7 +3,8 @@ let currentPage = 1;
 let totalPages = 1;
 let activeHardwareCache = [];
 let activeUsersCache = [];
-let activeAppsCache = []; // 👉 Added Apps Cache
+let activeAppsCache = []; 
+let currentAppUsersCache = []; // 👉 NEW: Cache for instantly filtering app users
 
 function switchTab(targetTab) {
     currentTab = targetTab;
@@ -167,7 +168,7 @@ async function runRefresh() {
             const res = await fetch(url);
             const payload = await res.json();
             if (payload.success && Array.isArray(payload.data)) {
-                activeAppsCache = payload.data; // Cache apps
+                activeAppsCache = payload.data;
                 const tbody = document.getElementById('table-apps-body');
                 tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="5" class="p-8 text-center text-slate-500">No matching application keys found.</td></tr>` : '';
                 
@@ -178,9 +179,7 @@ async function runRefresh() {
                             <td class="p-4 font-bold text-slate-200">${app.app_name || app.name || 'Unknown Software'}</td>
                             <td class="p-4 text-slate-300 text-sm">${app.vendor || 'Third-Party Entity'}</td>
                             <td class="p-4"><span class="px-2 py-0.5 bg-slate-800 rounded text-xs text-slate-400 border border-slate-700">${app.classification || 'Productivity'}</span></td>
-                            
                             <td class="p-4 font-semibold text-xs text-emerald-400">${app.active_installations || 1} Active Links</td>
-                            
                             <td class="p-4 text-slate-500 text-xs">${app.last_sync_timestamp ? new Date(app.last_sync_timestamp).toLocaleDateString() : 'Current'}</td>
                         </tr>`;
                 });
@@ -203,7 +202,6 @@ function renderPaginationInfo(pagination) {
     document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
 }
 
-// 👉 SHARED CROSS-LINKING FUNCTIONS
 function jumpToUser(userId) {
     closeModal('detail-modal');
     setTimeout(() => { openUserModal(userId); }, 250);
@@ -410,7 +408,6 @@ async function openUserModal(userId) {
                 const scopeCount = app.scopes ? app.scopes.length : 0;
                 let identifier = app.client_id || app.app_name;
                 
-                // 👉 Updated to loop back to the App Modal
                 appsList.innerHTML += `
                     <li onclick="closeModal('user-modal'); setTimeout(() => openAppModal('${identifier}'), 250);" 
                         class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
@@ -432,20 +429,25 @@ async function openUserModal(userId) {
     }
 }
 
-// --- 👉 NEW: APP DETAIL MODAL ---
+// --- 👉 APP DETAIL MODAL (UPDATED WITH INSTANT FILTERING) ---
 async function openAppModal(appId) {
     const app = activeAppsCache.find(a => a.client_id === appId || a.app_name === appId);
     if (!app) return;
 
     document.getElementById('a-modal-name').innerText = app.app_name || app.name || 'Unknown Software';
     document.getElementById('a-modal-vendor').innerText = app.vendor || 'Third-Party Entity';
+    
+    // Reset the filter dropdown to "All Users" every time the modal opens
+    document.getElementById('app-user-role-filter').value = 'All';
 
     openModal('app-modal');
 
     const usersList = document.getElementById('a-modal-users-list');
     const loading = document.getElementById('a-modal-users-loading');
+    
     loading.style.display = 'block';
     usersList.innerHTML = '';
+    currentAppUsersCache = []; // Clear the old cache
 
     try {
         const res = await fetch(`/api/v1/apps/${encodeURIComponent(appId)}/users`);
@@ -453,23 +455,8 @@ async function openAppModal(appId) {
         loading.style.display = 'none';
 
         if (payload.success && payload.data.length > 0) {
-            payload.data.forEach(grant => {
-                const email = grant.user_email || 'Unknown User';
-                const profile = grant.user_profile || {};
-                const role = profile.role || 'User';
-                const roleStyle = role === 'Staff' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-purple-500/10 text-purple-400 border border-purple-500/20';
-
-                // Allows clicking the user inside the app view to instantly jump back to their full directory profile!
-                usersList.innerHTML += `
-                    <li onclick="jumpToUserFromApp('${email}')" class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
-                        <div>
-                            <span class="block text-sm font-bold text-blue-400 group-hover:text-blue-300">${email}</span>
-                            <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-medium ${roleStyle}">${role}</span>
-                        </div>
-                        <svg class="w-4 h-4 text-slate-500 group-hover:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
-                    </li>
-                `;
-            });
+            currentAppUsersCache = payload.data; // Store the users in memory
+            renderAppUsers(); // Call the renderer to draw them to the screen
         } else {
             usersList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No users found for this application.</li>`;
         }
@@ -478,7 +465,43 @@ async function openAppModal(appId) {
     }
 }
 
-// Unified Modal State Handlers
+// 👉 NEW: The instant rendering function that reads the dropdown
+function renderAppUsers() {
+    const usersList = document.getElementById('a-modal-users-list');
+    const filterVal = document.getElementById('app-user-role-filter').value;
+    
+    usersList.innerHTML = '';
+    
+    // Filter the cached array instantly
+    const filteredUsers = currentAppUsersCache.filter(grant => {
+        if (filterVal === 'All') return true;
+        const role = (grant.user_profile && grant.user_profile.role) ? grant.user_profile.role : 'User';
+        return role === filterVal;
+    });
+
+    if (filteredUsers.length === 0) {
+        usersList.innerHTML = `<li class="text-xs text-slate-500 p-2 bg-slate-800/20 rounded border border-slate-700/50">No ${filterVal.toLowerCase()} users found.</li>`;
+        return;
+    }
+
+    filteredUsers.forEach(grant => {
+        const email = grant.user_email || 'Unknown User';
+        const profile = grant.user_profile || {};
+        const role = profile.role || 'User';
+        const roleStyle = role === 'Staff' ? 'bg-blue-500/10 text-blue-400 border border-blue-500/20' : 'bg-purple-500/10 text-purple-400 border border-purple-500/20';
+
+        usersList.innerHTML += `
+            <li onclick="jumpToUserFromApp('${email}')" class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
+                <div>
+                    <span class="block text-sm font-bold text-blue-400 group-hover:text-blue-300">${email}</span>
+                    <span class="inline-block mt-1 px-2 py-0.5 rounded text-[10px] font-medium ${roleStyle}">${role}</span>
+                </div>
+                <svg class="w-4 h-4 text-slate-500 group-hover:text-blue-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+            </li>
+        `;
+    });
+}
+
 function openModal(modalId) {
     const targetModal = document.getElementById(modalId);
     targetModal.classList.remove('hidden');

@@ -296,7 +296,15 @@
             
             <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
                 <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Authorized Users & OAuth Grants</h4>
+                    <div class="flex justify-between items-center mb-3 border-b border-slate-700 pb-2">
+                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Authorized Users & OAuth Grants</h4>
+                        <select id="app-user-role-filter" class="bg-slate-700 text-slate-200 text-xs rounded px-2 py-1 border border-slate-600 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer shadow-sm" onchange="renderAppUsers()">
+                            <option value="All">All Users</option>
+                            <option value="Staff">Staff Only</option>
+                            <option value="Student">Students Only</option>
+                        </select>
+                    </div>
+
                     <div id="a-modal-users-loading" class="text-xs text-slate-500 italic mb-2">Querying workspace directory...</div>
                     <ul id="a-modal-users-list" class="space-y-2"></ul>
                 </div>
