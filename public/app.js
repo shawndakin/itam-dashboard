@@ -86,6 +86,23 @@ function updateBulkActionBar() {
     }
 }
 
+// 👉 NEW: Direct Edit Wrappers
+function openSingleHwEdit(id, currentTier) {
+    selectedHardware = [id];
+    document.getElementById('bulk-hw-count').innerText = "1";
+    document.getElementById('bulk-tier').value = currentTier;
+    openModal('bulk-hw-modal');
+}
+
+function openSingleUserEdit(id, sys, dat, fin) {
+    selectedUsers = [id];
+    document.getElementById('bulk-user-count').innerText = "1";
+    document.getElementById('bulk-access').value = sys;
+    document.getElementById('bulk-data').value = dat;
+    document.getElementById('bulk-fin').value = fin;
+    openModal('bulk-user-modal');
+}
+
 async function submitBulkHardware() {
     const tier = document.getElementById('bulk-tier').value;
     try {
@@ -93,9 +110,14 @@ async function submitBulkHardware() {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ ids: selectedHardware, tier })
         });
+        
+        let idToRefresh = selectedHardware.length === 1 ? selectedHardware[0] : null;
         closeModal('bulk-hw-modal');
-        selectedHardware = []; document.getElementById('hw-select-all').checked = false;
+        selectedHardware = []; 
+        if(document.getElementById('hw-select-all')) document.getElementById('hw-select-all').checked = false;
+        
         runRefresh(); updateBulkActionBar();
+        if (idToRefresh) openDeviceModal(idToRefresh); // seamlessly refresh the detail modal
     } catch(e) {}
 }
 
@@ -111,9 +133,14 @@ async function submitBulkUser() {
             method: 'PUT', headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
+        
+        let idToRefresh = selectedUsers.length === 1 ? selectedUsers[0] : null;
         closeModal('bulk-user-modal');
-        selectedUsers = []; document.getElementById('user-select-all').checked = false;
+        selectedUsers = []; 
+        if(document.getElementById('user-select-all')) document.getElementById('user-select-all').checked = false;
+        
         runRefresh(); updateBulkActionBar();
+        if (idToRefresh) openUserModal(idToRefresh); // seamlessly refresh the detail modal
     } catch(e) {}
 }
 
@@ -159,7 +186,6 @@ async function runRefresh() {
             const typeFilter = document.getElementById('type-filter');
             if (typeFilter && typeFilter.value !== 'All') url += `&asset_type=${encodeURIComponent(typeFilter.value)}`;
             
-            // 👉 NEW: Send the new Assignment Role logic to the backend
             const assignFilter = document.getElementById('assignment-filter');
             if (assignFilter && assignFilter.value !== 'All') url += `&custodian_role=${encodeURIComponent(assignFilter.value)}`;
 
@@ -404,6 +430,17 @@ async function openDeviceModal(assetId) {
     if (!asset) return alert("Hardware details could not be found.");
 
     document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
+    
+    // 👉 ASSET CRITICALITY LOGIC
+    let hwComp = asset.compliance_framework || {};
+    let hwTier = hwComp.tier || 3;
+    let hwTierBadge = hwTier === 1 ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/30">Tier 1 Critical</span>`
+                  : hwTier === 2 ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-orange-500/20 text-orange-400 border border-orange-500/30">Tier 2 Essential</span>`
+                  : `<span class="px-2 py-0.5 rounded text-xs font-bold bg-slate-700 text-slate-400 border border-slate-600">Tier 3 Supporting</span>`;
+    
+    document.getElementById('modal-hw-tier').innerHTML = hwTierBadge;
+    document.getElementById('hw-modify-tier-btn').onclick = () => openSingleHwEdit(asset._id, hwTier);
+
     const statusNode = document.getElementById('modal-status');
     statusNode.innerText = asset.device_status || 'Unknown';
     statusNode.className = String(asset.device_status).toLowerCase() === 'online' ? 'text-sm font-bold text-emerald-400' : 'text-sm font-bold text-slate-400';
@@ -425,20 +462,47 @@ async function openDeviceModal(assetId) {
     const custodianNode = document.getElementById('modal-custodian');
     const box1 = document.getElementById('modal-extra-box-1');
     const box2 = document.getElementById('modal-extra-box-2');
+    const riskBox = document.getElementById('modal-cust-risk-box');
     
     if (asset.custodian_profile && asset.custodian_profile._id) {
         const profile = asset.custodian_profile;
         document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
         custodianNode.innerHTML = `<span onclick="jumpToUser('${profile._id}')" class="text-sm font-semibold text-cyan-400 cursor-pointer hover:text-cyan-300 hover:underline transition-all flex items-center">${custodianLabel} <svg class="w-4 h-4 ml-1.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></span>`;
-        box1.classList.remove('hidden'); box2.classList.remove('hidden');
-        document.getElementById('modal-extra-label-1').innerText = "Google MFA state";
-        document.getElementById('modal-extra-val-1').innerText = profile.mfa_active ? "🟢 Enforced (Active)" : "🔴 Vulnerable (Disabled)";
-        document.getElementById('modal-extra-label-2').innerText = "Google Connected Applications";
-        document.getElementById('modal-extra-val-2').innerText = `${profile.total_authorized_apps || 0} Apps Associated`;
+        
+        // 👉 CUSTODIAN GRC PROFILE LOGIC
+        let comp = profile.compliance_framework || {};
+        let sys = comp.system_access || 3; 
+        let dat = comp.data_classification || 1; 
+        let fin = comp.financial_authority || 3;
+        let score = 12 - (sys + dat + fin);
+        
+        document.getElementById('modal-cust-risk').innerText = score >= 8 ? `${score} (Critical)` : score >= 5 ? `${score} (Elevated)` : `${score} (Baseline)`;
+        document.getElementById('modal-cust-risk').className = score >= 8 ? "text-sm font-bold text-red-400" : score >= 5 ? "text-sm font-bold text-orange-400" : "text-sm font-bold text-emerald-400";
+        
+        document.getElementById('modal-cust-sys').innerText = sys === 1 ? 'Administrator' : sys === 2 ? 'Power User' : 'Standard User';
+        document.getElementById('modal-cust-data').innerText = dat === 1 ? 'Confidential' : dat === 2 ? 'Controlled' : 'Public';
+        document.getElementById('modal-cust-fin').innerText = fin === 1 ? 'Fiduciary' : fin === 2 ? 'Operational' : 'None';
+        riskBox.classList.remove('hidden');
+
+        box1.classList.add('hidden'); box2.classList.add('hidden');
     } else {
         custodianNode.className = "text-sm font-semibold text-emerald-400";
         custodianNode.innerHTML = `<span>${custodianLabel}</span>`;
-        box1.classList.add('hidden'); box2.classList.add('hidden');
+        riskBox.classList.add('hidden');
+
+        if (asset.asset_type === 'VoIP Phone' || asset.asset_type === 'Conference Phone') {
+            box1.classList.remove('hidden'); box2.classList.remove('hidden');
+            document.getElementById('modal-extra-label-1').innerText = "Inbound DID Profile";
+            document.getElementById('modal-extra-val-1').innerText = asset.incoming_did || 'None';
+            document.getElementById('modal-extra-label-2').innerText = "Outbound DID Profile";
+            document.getElementById('modal-extra-val-2').innerText = asset.outgoing_did || 'None';
+        } else if (asset.battery_level && asset.battery_level !== 'Unknown' && asset.battery_level !== '0.02') {
+            box1.classList.remove('hidden'); box2.classList.remove('hidden');
+            document.getElementById('modal-extra-label-1').innerText = "Battery Capacity State";
+            document.getElementById('modal-extra-val-1').innerText = `${Math.round(parseFloat(asset.battery_level) * 100)}% Available`;
+            document.getElementById('modal-extra-label-2').innerText = "Storage Capacity Flag";
+            document.getElementById('modal-extra-val-2').innerText = asset.storage_capacity ? `${asset.storage_capacity} GB` : 'Unknown';
+        } else { box1.classList.add('hidden'); box2.classList.add('hidden'); }
     }
 
     const delBtn = document.getElementById('delete-device-btn');
@@ -510,6 +574,22 @@ async function openUserModal(userId) {
     else if (user.last_password_reset && user.last_password_reset !== 'Unknown') loginStr = `Reset on ${new Date(user.last_password_reset).toLocaleString()}`;
     document.getElementById('u-modal-login').innerText = loginStr;
 
+    // 👉 USER PRIVILEGE RISK LOGIC
+    let comp = user.compliance_framework || {};
+    let sys = comp.system_access || 3; 
+    let dat = comp.data_classification || 1; 
+    let fin = comp.financial_authority || 3;
+    let score = 12 - (sys + dat + fin);
+    
+    document.getElementById('u-modal-risk').innerText = score >= 8 ? `${score} (Critical)` : score >= 5 ? `${score} (Elevated)` : `${score} (Baseline)`;
+    document.getElementById('u-modal-risk').className = score >= 8 ? "text-sm font-bold text-red-400" : score >= 5 ? "text-sm font-bold text-orange-400" : "text-sm font-bold text-emerald-400";
+    
+    document.getElementById('u-modal-sys').innerText = sys === 1 ? 'Administrator' : sys === 2 ? 'Power User' : 'Standard User';
+    document.getElementById('u-modal-data').innerText = dat === 1 ? 'Confidential' : dat === 2 ? 'Controlled' : 'Public';
+    document.getElementById('u-modal-fin').innerText = fin === 1 ? 'Fiduciary' : fin === 2 ? 'Operational' : 'None';
+    
+    document.getElementById('user-modify-risk-btn').onclick = () => openSingleUserEdit(user._id, sys, dat, fin);
+
     openModal('user-modal');
 
     const devicesList = document.getElementById('u-modal-devices-list');
@@ -529,10 +609,22 @@ async function openUserModal(userId) {
                     let crits = device.vulnerabilities.filter(v => v.risk === 'Critical').length;
                     if (crits > 0) vulnBadge = `<span class="px-2 py-0.5 ml-2 text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 rounded animate-pulse">${crits} Critical</span>`;
                 }
+
+                // 👉 DYNAMIC DEVICE TIER STYLING
+                let devComp = device.compliance_framework || {};
+                let dTier = devComp.tier || 3;
+                let tierClass = dTier === 1 ? 'bg-red-900/10 hover:bg-red-900/20 border-red-500/30' : 
+                                dTier === 2 ? 'bg-orange-900/10 hover:bg-orange-900/20 border-orange-500/30' : 
+                                'bg-slate-800/50 hover:bg-slate-700/80 border-slate-700';
+                
+                let tierLabel = dTier === 1 ? '<span class="px-1.5 py-0.5 ml-2 text-[9px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 rounded uppercase">Tier 1 Critical</span>' :
+                                dTier === 2 ? '<span class="px-1.5 py-0.5 ml-2 text-[9px] font-bold bg-orange-500/20 text-orange-400 border border-orange-500/30 rounded uppercase">Tier 2 Essential</span>' :
+                                '<span class="px-1.5 py-0.5 ml-2 text-[9px] font-bold bg-slate-700 text-slate-400 border border-slate-600 rounded uppercase">Tier 3</span>';
+
                 devicesList.innerHTML += `
-                    <li onclick="closeModal('user-modal'); setTimeout(() => openDeviceModal('${device._id}'), 250);" class="p-3 bg-slate-800/50 hover:bg-slate-700/80 border border-slate-700 rounded-lg cursor-pointer transition-colors flex justify-between items-center group">
+                    <li onclick="closeModal('user-modal'); setTimeout(() => openDeviceModal('${device._id}'), 250);" class="p-3 ${tierClass} rounded-lg cursor-pointer transition-colors flex justify-between items-center group border">
                         <div>
-                            <div class="flex items-center"><span class="block text-sm font-bold text-cyan-400 group-hover:text-cyan-300">${device.descriptive_name || 'Unnamed Device'}</span>${vulnBadge}</div>
+                            <div class="flex items-center"><span class="block text-sm font-bold text-cyan-400 group-hover:text-cyan-300">${device.descriptive_name || 'Unnamed Device'}</span>${tierLabel}${vulnBadge}</div>
                             <span class="block text-xs text-slate-400 mt-1">${device.asset_type || 'Unknown Type'} • S/N: ${(device.serial_number && device.serial_number.length !== 24) ? device.serial_number : 'N/A'}</span>
                         </div>
                         <svg class="w-4 h-4 text-slate-500 group-hover:text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>

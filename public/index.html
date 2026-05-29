@@ -73,7 +73,6 @@
                     <button onclick="openAddAssetModal()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-md shadow transition-colors flex items-center border border-cyan-500/50">
                         New Device
                     </button>
-
                     <div class="flex items-center space-x-2">
                         <label class="text-xs text-slate-400 uppercase font-semibold">Assignment:</label>
                         <select id="assignment-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
@@ -83,7 +82,6 @@
                             <option value="Unassigned">Unassigned (Rogue)</option>
                         </select>
                     </div>
-
                     <div class="flex items-center space-x-2">
                         <label class="text-xs text-slate-400 uppercase font-semibold">Type:</label>
                         <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600" onchange="resetPaginationAndRefresh()">
@@ -338,6 +336,18 @@
                 </button>
             </div>
             <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                
+                <div>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1 flex justify-between items-center">
+                        <span>Hardware Validation</span>
+                        <button id="hw-modify-tier-btn" class="text-[10px] bg-cyan-900/30 text-cyan-400 hover:bg-cyan-900/50 px-2 py-0.5 rounded border border-cyan-800 transition-colors">Modify Criticality</button>
+                    </h4>
+                    <div class="bg-slate-900/40 p-4 rounded-xl border border-slate-800 flex items-center justify-between">
+                        <span class="text-xs text-slate-500 uppercase font-semibold">Asset Criticality Tier</span>
+                        <span id="modal-hw-tier" class="text-sm font-bold">--</span>
+                    </div>
+                </div>
+
                 <div>
                     <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Network Context & State</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
@@ -348,7 +358,7 @@
                     </div>
                 </div>
                 <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Hardware</h4>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Hardware Data</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
                         <div><span class="block text-xs text-slate-500">Serial Number (S/N)</span><span id="modal-sn" class="text-sm font-mono text-slate-200 select-all">--</span></div>
                         <div><span class="block text-xs text-slate-500">MAC Address</span><span id="modal-mac" class="text-sm font-mono text-slate-200 select-all">--</span></div>
@@ -357,10 +367,21 @@
                         <div class="col-span-2"><span class="block text-xs text-slate-500">Operating System</span><span id="modal-os" class="text-sm text-slate-200 font-medium">--</span></div>
                     </div>
                 </div>
+                
                 <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Device Custodian</h4>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Device Custodian & Risk Profile</h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
                         <div class="col-span-2"><span class="block text-xs text-slate-500">Assigned Identity / Extension</span><span id="modal-custodian" class="text-sm font-semibold text-emerald-400 transition-all">--</span></div>
+                        
+                        <div id="modal-cust-risk-box" class="hidden col-span-2">
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-4 mt-2 pt-4 border-t border-slate-800">
+                                <div><span class="block text-[10px] text-slate-500 uppercase mb-1">Privilege Risk</span><span id="modal-cust-risk" class="text-sm font-bold">--</span></div>
+                                <div><span class="block text-[10px] text-slate-500 uppercase mb-1">System Access</span><span id="modal-cust-sys" class="text-xs text-slate-300 font-medium">--</span></div>
+                                <div><span class="block text-[10px] text-slate-500 uppercase mb-1">Data Class</span><span id="modal-cust-data" class="text-xs text-slate-300 font-medium">--</span></div>
+                                <div><span class="block text-[10px] text-slate-500 uppercase mb-1">Fin. Authority</span><span id="modal-cust-fin" class="text-xs text-slate-300 font-medium">--</span></div>
+                            </div>
+                        </div>
+
                         <div id="modal-extra-box-1" class="hidden"><span id="modal-extra-label-1" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-1" class="text-sm text-slate-200">--</span></div>
                         <div id="modal-extra-box-2" class="hidden"><span id="modal-extra-label-2" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-2" class="text-sm text-slate-200">--</span></div>
                     </div>
@@ -398,15 +419,27 @@
                 </button>
             </div>
             <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
+                
                 <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Account Telemetry</h4>
+                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1 flex justify-between items-center">
+                        <span>Account Telemetry & Privilege Risk</span>
+                        <button id="user-modify-risk-btn" class="text-[10px] bg-cyan-900/30 text-cyan-400 hover:bg-cyan-900/50 px-2 py-0.5 rounded border border-cyan-800 transition-colors">Modify Risk Profile</button>
+                    </h4>
                     <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
                         <div><span class="block text-xs text-slate-500">Organizational Domain</span><span id="u-modal-domain" class="text-sm font-mono text-slate-200">--</span></div>
                         <div><span class="block text-xs text-slate-500">Security Stance (MFA)</span><span id="u-modal-mfa" class="text-sm font-semibold">--</span></div>
                         <div><span class="block text-xs text-slate-500">Last Directory Sync</span><span id="u-modal-sync" class="text-sm text-slate-300">--</span></div>
                         <div><span class="block text-xs text-slate-500">Last Account Login / Reset</span><span id="u-modal-login" class="text-sm text-slate-300">--</span></div>
+                        
+                        <div class="col-span-2 grid grid-cols-2 sm:grid-cols-4 gap-4 mt-2 pt-4 border-t border-slate-800">
+                            <div><span class="block text-[10px] text-slate-500 uppercase mb-1">Risk Score</span><span id="u-modal-risk" class="text-sm font-bold">--</span></div>
+                            <div><span class="block text-[10px] text-slate-500 uppercase mb-1">System Access</span><span id="u-modal-sys" class="text-xs text-slate-300 font-medium">--</span></div>
+                            <div><span class="block text-[10px] text-slate-500 uppercase mb-1">Data Class</span><span id="u-modal-data" class="text-xs text-slate-300 font-medium">--</span></div>
+                            <div><span class="block text-[10px] text-slate-500 uppercase mb-1">Fin. Authority</span><span id="u-modal-fin" class="text-xs text-slate-300 font-medium">--</span></div>
+                        </div>
                     </div>
                 </div>
+
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                     <div>
                         <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Assigned Hardware Assets</h4>
