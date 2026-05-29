@@ -9,7 +9,6 @@ const csv = require('csv-parser');
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
-
 const upload = multer({ dest: 'uploads/' });
 
 if (!MONGO_URI) {
@@ -22,57 +21,44 @@ const mongoClient = new MongoClient(MONGO_URI);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
+// --- CORE DASHBOARD & IMPORT METRICS ---
 app.get('/api/v1/dashboard/summary', async (req, res) => {
     try {
         const db = mongoClient.db();
         const totalTrackedAssets = await db.collection('assets').countDocuments({});
         const onlineAssetsCount = await db.collection('assets').countDocuments({ device_status: "Online" });
         const totalManagedUsers = await db.collection('users').countDocuments({});
-
         res.json({ success: true, metrics: { total_tracked_assets: totalTrackedAssets, online_assets_count: onlineAssetsCount, total_managed_users: totalManagedUsers } });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, error: "No file was uploaded." });
-
     const results = [];
-    fs.createReadStream(req.file.path)
-        .pipe(csv())
+    fs.createReadStream(req.file.path).pipe(csv())
         .on('data', (data) => {
             if (data['Host'] && data['Plugin ID']) {
                 results.push({
-                    plugin_id: data['Plugin ID'],
-                    cve: data['CVE'] || 'None',
-                    cvss: parseFloat(data['CVSS']) || 0,
-                    risk: data['Risk'],
-                    host_ip: data['Host'],
-                    protocol: data['Protocol'],
-                    port: data['Port'],
-                    vulnerability_name: data['Name'],
-                    synopsis: data['Synopsis'],
-                    description: data['Description'],
-                    solution: data['Solution'],
-                    see_also: data['See Also'] || '',
-                    last_seen: new Date()
+                    plugin_id: data['Plugin ID'], cve: data['CVE'] || 'None', cvss: parseFloat(data['CVSS']) || 0,
+                    risk: data['Risk'], host_ip: data['Host'], protocol: data['Protocol'], port: data['Port'],
+                    vulnerability_name: data['Name'], synopsis: data['Synopsis'], description: data['Description'],
+                    solution: data['Solution'], see_also: data['See Also'] || '', last_seen: new Date()
                 });
             }
         })
         .on('end', async () => {
             try {
                 const db = mongoClient.db();
-                const vulnsColl = db.collection('vulnerabilities');
                 let newCount = 0, updateCount = 0;
-
                 for (const item of results) {
-                    const filter = { host_ip: item.host_ip, plugin_id: item.plugin_id, port: item.port };
-                    const result = await vulnsColl.updateOne(filter, { $set: item }, { upsert: true });
-                    if (result.upsertedCount > 0) newCount++;
-                    else if (result.modifiedCount > 0) updateCount++;
+                    const result = await db.collection('vulnerabilities').updateOne(
+                        { host_ip: item.host_ip, plugin_id: item.plugin_id, port: item.port },
+                        { $set: item }, { upsert: true }
+                    );
+                    if (result.upsertedCount > 0) newCount++; else if (result.modifiedCount > 0) updateCount++;
                 }
-
                 fs.unlinkSync(req.file.path);
-                res.json({ success: true, message: `Successfully processed ${results.length} vulnerability records! (New: ${newCount}, Updated: ${updateCount})` });
+                res.json({ success: true, message: `Processed ${results.length} vulnerability records! (New: ${newCount}, Updated: ${updateCount})` });
             } catch (err) {
                 fs.unlinkSync(req.file.path);
                 res.status(500).json({ success: false, error: err.message });
@@ -97,53 +83,37 @@ app.get('/api/v1/vulnerabilities/grouped', async (req, res) => {
         let matchStage = {};
         if (req.query.risk && req.query.risk !== 'All') matchStage.risk = req.query.risk;
         if (req.query.search) {
-            const searchRegex = new RegExp(req.query.search, 'i');
-            matchStage.$or = [{ vulnerability_name: searchRegex }, { cve: searchRegex }];
+            const regex = new RegExp(req.query.search, 'i');
+            matchStage.$or = [{ vulnerability_name: regex }, { cve: regex }];
         }
 
         const db = mongoClient.db();
         const pipeline = [
             { $match: matchStage },
-            {
-                $group: {
-                    _id: "$plugin_id",
-                    vulnerability_name: { $first: "$vulnerability_name" },
-                    cve: { $first: "$cve" },
-                    cvss: { $first: "$cvss" },
-                    risk: { $first: "$risk" },
-                    synopsis: { $first: "$synopsis" },
-                    host_count: { $sum: 1 }
-                }
-            },
-            { $sort: { cvss: -1, host_count: -1 } },
-            { $skip: skip },
-            { $limit: limit }
+            { $group: { _id: "$plugin_id", vulnerability_name: { $first: "$vulnerability_name" }, cve: { $first: "$cve" }, cvss: { $first: "$cvss" }, risk: { $first: "$risk" }, synopsis: { $first: "$synopsis" }, host_count: { $sum: 1 } } },
+            { $sort: { cvss: -1, host_count: -1 } }, { $skip: skip }, { $limit: limit }
         ];
 
         const data = await db.collection('vulnerabilities').aggregate(pipeline).toArray();
         const countPipeline = [ { $match: matchStage }, { $group: { _id: "$plugin_id" } }, { $count: "total" } ];
         const totalResult = await db.collection('vulnerabilities').aggregate(countPipeline).toArray();
-        const total = totalResult.length > 0 ? totalResult[0].total : 0;
-
-        res.json({ success: true, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }, data });
+        res.json({ success: true, pagination: { total: totalResult.length ? totalResult[0].total : 0, page, limit, totalPages: Math.ceil((totalResult.length ? totalResult[0].total : 0) / limit) }, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 app.get('/api/v1/vulnerabilities/plugin/:id', async (req, res) => {
     try {
-        const targetPlugin = req.params.id;
         const db = mongoClient.db();
-        const pipeline = [
-            { $match: { plugin_id: targetPlugin } },
+        const data = await db.collection('vulnerabilities').aggregate([
+            { $match: { plugin_id: req.params.id } },
             { $lookup: { from: "assets", localField: "host_ip", foreignField: "ip_address", as: "asset_details" } },
             { $unwind: { path: "$asset_details", preserveNullAndEmptyArrays: true } }
-        ];
-
-        const data = await db.collection('vulnerabilities').aggregate(pipeline).toArray();
+        ]).toArray();
         res.json({ success: true, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+// --- HARDWARE ASSETS & COMPLIANCE ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -153,39 +123,22 @@ app.get('/api/v1/assets', async (req, res) => {
         let matchStage = {};
         if (req.query.asset_type) matchStage.asset_type = req.query.asset_type;
         if (req.query.search) {
-            const searchRegex = new RegExp(req.query.search, 'i');
-            matchStage.$or = [{ descriptive_name: searchRegex }, { asset_custodian: searchRegex }, { serial_number: searchRegex }, { mac_address: searchRegex }, { ip_address: searchRegex }, { model: searchRegex }];
+            const regex = new RegExp(req.query.search, 'i');
+            matchStage.$or = [{ descriptive_name: regex }, { asset_custodian: regex }, { serial_number: regex }, { ip_address: regex }];
         }
 
         const db = mongoClient.db();
         const pipeline = [
             { $match: matchStage },
-            {
-                $addFields: {
-                    normalized_lookup_emails: {
-                        $cond: {
-                            if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } },
-                            then: [{ $toLower: "$asset_custodian" }],
-                            else: {
-                                $let: {
-                                    vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } },
-                                    in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ]
-                                }
-                            }
-                        }
-                    }
-                }
-            },
+            { $addFields: { normalized_lookup_emails: { $cond: { if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } }, then: [{ $toLower: "$asset_custodian" }], else: { $let: { vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } }, in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ] } } } } } },
             { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
             { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } },
             { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
         ];
 
         if (limit > 0) pipeline.push({ $skip: skip }, { $limit: limit });
-
         const data = await db.collection('assets').aggregate(pipeline).toArray();
         const total = await db.collection('assets').countDocuments(matchStage);
-
         res.json({ success: true, pagination: { total, page, limit: limit || total, totalPages: limit > 0 ? Math.ceil(total / limit) : 1 }, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
@@ -194,17 +147,12 @@ app.post('/api/v1/assets', async (req, res) => {
     try {
         const db = mongoClient.db();
         const newAsset = {
-            descriptive_name: req.body.descriptive_name || 'Manual Device',
-            asset_type: req.body.asset_type || 'Unclassified',
-            model: req.body.model || 'Unknown',
-            asset_custodian: req.body.asset_custodian || '',
-            serial_number: req.body.serial_number || '',
-            mac_address: req.body.mac_address || '',
-            ip_address: req.body.ip_address || '',
-            os: req.body.os || 'Unknown', // 👉 Added OS parsing here
-            device_status: 'Online', 
-            source: 'manual', 
-            created_at: new Date()
+            descriptive_name: req.body.descriptive_name || 'Manual Device', asset_type: req.body.asset_type || 'Unclassified',
+            model: req.body.model || 'Unknown', asset_custodian: req.body.asset_custodian || '',
+            serial_number: req.body.serial_number || '', mac_address: req.body.mac_address || '',
+            ip_address: req.body.ip_address || '', os: req.body.os || 'Unknown',
+            device_status: 'Online', source: 'manual', created_at: new Date(),
+            compliance_framework: { tier: 3 } // Default manual assets to Tier 3
         };
         const result = await db.collection('assets').insertOne(newAsset);
         res.json({ success: true, data: result });
@@ -215,60 +163,43 @@ app.delete('/api/v1/assets/:id', async (req, res) => {
     try {
         const db = mongoClient.db();
         const queryId = req.params.id;
-        
         let matchConditions = [{ _id: queryId }];
         if (ObjectId.isValid(queryId)) matchConditions.push({ _id: new ObjectId(queryId) });
-
         const asset = await db.collection('assets').findOne({ $or: matchConditions });
         if (!asset) return res.status(404).json({ success: false, error: 'Asset not found.' });
-        
-        if (asset.source !== 'manual') {
-            return res.status(403).json({ success: false, error: 'Cannot delete automated system assets.' });
-        }
-
+        if (asset.source !== 'manual') return res.status(403).json({ success: false, error: 'Cannot delete automated system assets.' });
         await db.collection('assets').deleteOne({ $or: matchConditions });
-        res.json({ success: true, message: 'Device successfully deleted.' });
+        res.json({ success: true, message: 'Device deleted.' });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 app.get('/api/v1/assets/:id', async (req, res) => {
     try {
         const db = mongoClient.db();
-        const queryId = req.params.id;
-        let matchConditions = [{ _id: queryId }];
-        if (ObjectId.isValid(queryId)) {
-            matchConditions.push({ _id: new ObjectId(queryId) });
-        }
-
-        const pipeline = [
-            { $match: { $or: matchConditions } },
-            {
-                $addFields: {
-                    normalized_lookup_emails: {
-                        $cond: {
-                            if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } },
-                            then: [{ $toLower: "$asset_custodian" }],
-                            else: {
-                                $let: {
-                                    vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } },
-                                    in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ]
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
-            { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } },
-            { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
-        ];
-
-        const data = await db.collection('assets').aggregate(pipeline).toArray();
-        if(data.length > 0) res.json({ success: true, data: data[0] });
-        else res.json({ success: false, error: 'Asset not found in database.' });
+        let matchConditions = [{ _id: req.params.id }];
+        if (ObjectId.isValid(req.params.id)) matchConditions.push({ _id: new ObjectId(req.params.id) });
+        const data = await db.collection('assets').aggregate([{ $match: { $or: matchConditions } }]).toArray();
+        if(data.length > 0) res.json({ success: true, data: data[0] }); else res.json({ success: false, error: 'Asset not found.' });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+// 👉 NEW: Bulk Update Hardware Compliance
+app.put('/api/v1/assets/bulk-compliance', async (req, res) => {
+    try {
+        const { ids, tier } = req.body;
+        const db = mongoClient.db();
+        const objectIds = []; const stringIds = [];
+        ids.forEach(id => { if (ObjectId.isValid(id) && String(new ObjectId(id)) === id) objectIds.push(new ObjectId(id)); stringIds.push(id); });
+        
+        await db.collection('assets').updateMany(
+            { $or: [{ _id: { $in: objectIds } }, { _id: { $in: stringIds } }] },
+            { $set: { "compliance_framework.tier": parseInt(tier) } }
+        );
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- USERS & COMPLIANCE ---
 app.get('/api/v1/users', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -279,18 +210,74 @@ app.get('/api/v1/users', async (req, res) => {
         if (req.query.role && req.query.role !== 'All') query.role = req.query.role; 
         if (req.query.mfa && req.query.mfa !== 'All') query.mfa_active = req.query.mfa === 'Active'; 
         if (req.query.search) {
-            const searchRegex = new RegExp(req.query.search, 'i');
-            query.$or = [{ _id: searchRegex }, { role: searchRegex }, { domain: searchRegex }];
+            const regex = new RegExp(req.query.search, 'i');
+            query.$or = [{ _id: regex }, { role: regex }, { domain: regex }];
         }
 
         const db = mongoClient.db();
         const data = await db.collection('users').find(query).skip(skip).limit(limit).toArray();
         const total = await db.collection('users').countDocuments(query);
-
         res.json({ success: true, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+// 👉 NEW: User Autocomplete Search & Email Parser
+app.get('/api/v1/users/search', async (req, res) => {
+    try {
+        const q = req.query.q;
+        const db = mongoClient.db();
+        const users = await db.collection('users').find({ _id: new RegExp(q, 'i') }).limit(5).toArray();
+        
+        const results = users.map(u => {
+            const email = u._id;
+            // Parse generic emails into Names (john.doe@org -> John Doe)
+            const parts = email.split('@')[0].split(/[._-]/);
+            const name = parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
+            return { email, name };
+        });
+        res.json({ success: true, data: results });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// 👉 NEW: Bulk Update User Compliance
+app.put('/api/v1/users/bulk-compliance', async (req, res) => {
+    try {
+        const { ids, system_access, data_classification, financial_authority } = req.body;
+        const db = mongoClient.db();
+        await db.collection('users').updateMany(
+            { _id: { $in: ids } },
+            { $set: { 
+                "compliance_framework.system_access": parseInt(system_access),
+                "compliance_framework.data_classification": parseInt(data_classification),
+                "compliance_framework.financial_authority": parseInt(financial_authority)
+            }}
+        );
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+app.get('/api/v1/users/:id', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        const data = await db.collection('users').findOne({ _id: String(req.params.id).toLowerCase() });
+        if (data) res.json({ success: true, data }); else res.json({ success: false, error: 'User not found.' });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+app.get('/api/v1/users/:id/devices', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        const targetUser = String(req.params.id).toLowerCase();
+        const data = await db.collection('assets').aggregate([
+            { $addFields: { normalized_lookup_emails: { $cond: { if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } }, then: [{ $toLower: "$asset_custodian" }], else: { $let: { vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } }, in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] } ] } } } } } },
+            { $match: { normalized_lookup_emails: targetUser } },
+            { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
+        ]).toArray();
+        res.json({ success: true, data });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+// --- APPS & SUB-RESOURCES ---
 app.get('/api/v1/apps', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -298,110 +285,43 @@ app.get('/api/v1/apps', async (req, res) => {
         const skip = (page - 1) * limit;
 
         let matchStage = {};
-        if (req.query.search) {
-            const searchRegex = new RegExp(req.query.search, 'i');
-            matchStage.$or = [{ app_name: searchRegex }, { name: searchRegex }, { vendor: searchRegex }, { classification: searchRegex }];
-        }
+        if (req.query.search) matchStage.$or = [{ app_name: new RegExp(req.query.search, 'i') }, { client_id: new RegExp(req.query.search, 'i') }];
 
         const db = mongoClient.db();
         const pipeline = [
             { $match: matchStage },
-            {
-                $group: {
-                    _id: { $ifNull: ["$client_id", "$app_name"] },
-                    app_name: { $first: "$app_name" },
-                    client_id: { $first: "$client_id" },
-                    vendor: { $first: "$vendor" },
-                    classification: { $first: "$classification" },
-                    last_sync_timestamp: { $max: "$last_sync_seen" },
-                    active_installations: { $sum: 1 }
-                }
-            },
-            { $sort: { active_installations: -1 } },
-            { $skip: skip },
-            { $limit: limit }
+            { $group: { _id: { $ifNull: ["$client_id", "$app_name"] }, app_name: { $first: "$app_name" }, client_id: { $first: "$client_id" }, vendor: { $first: "$vendor" }, classification: { $first: "$classification" }, active_installations: { $sum: 1 } } },
+            { $sort: { active_installations: -1 } }, { $skip: skip }, { $limit: limit }
         ];
-
         const data = await db.collection('apps').aggregate(pipeline).toArray();
-        const countPipeline = [ { $match: matchStage }, { $group: { _id: { $ifNull: ["$client_id", "$app_name"] } } }, { $count: "total" } ];
-        const totalResult = await db.collection('apps').aggregate(countPipeline).toArray();
-        const total = totalResult.length > 0 ? totalResult[0].total : 0;
-
-        res.json({ success: true, pagination: { total, page, limit, totalPages: Math.ceil(total / limit) }, data });
-    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
-});
-
-app.get('/api/v1/users/:id', async (req, res) => {
-    try {
-        const targetUser = String(req.params.id).toLowerCase();
-        const db = mongoClient.db();
-        const data = await db.collection('users').findOne({ _id: targetUser });
-        if (data) res.json({ success: true, data });
-        else res.json({ success: false, error: 'User profile not found.' });
-    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
-});
-
-app.get('/api/v1/users/:id/devices', async (req, res) => {
-    try {
-        const targetUser = String(req.params.id).toLowerCase();
-        const db = mongoClient.db();
-        const pipeline = [
-            {
-                $addFields: {
-                    normalized_lookup_emails: {
-                        $cond: {
-                            if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } },
-                            then: [{ $toLower: "$asset_custodian" }],
-                            else: {
-                                $let: {
-                                    vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } },
-                                    in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ]
-                                }
-                            }
-                        }
-                    }
-                }
-            },
-            { $match: { normalized_lookup_emails: targetUser } },
-            { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
-            { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } },
-            { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
-        ];
-
-        const data = await db.collection('assets').aggregate(pipeline).toArray();
         res.json({ success: true, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 app.get('/api/v1/users/:id/apps', async (req, res) => {
     try {
-        const targetUser = String(req.params.id).toLowerCase();
         const db = mongoClient.db();
-        const data = await db.collection('apps').find({ user_email: targetUser }).toArray();
+        const data = await db.collection('apps').find({ user_email: String(req.params.id).toLowerCase() }).toArray();
         res.json({ success: true, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 app.get('/api/v1/apps/:id/users', async (req, res) => {
     try {
-        const targetApp = req.params.id;
         const db = mongoClient.db();
-        const pipeline = [
-            { $match: { $or: [{ client_id: targetApp }, { app_name: targetApp }] } },
+        const data = await db.collection('apps').aggregate([
+            { $match: { $or: [{ client_id: req.params.id }, { app_name: req.params.id }] } },
             { $lookup: { from: "users", localField: "user_email", foreignField: "_id", as: "user_profile" } },
             { $unwind: { path: "$user_profile", preserveNullAndEmptyArrays: true } }
-        ];
-
-        const data = await db.collection('apps').aggregate(pipeline).toArray();
+        ]).toArray();
         res.json({ success: true, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
 app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
     try {
-        const targetIp = req.params.ip;
         const db = mongoClient.db();
-        const data = await db.collection('vulnerabilities').find({ host_ip: targetIp }).toArray();
+        const data = await db.collection('vulnerabilities').find({ host_ip: req.params.ip }).toArray();
         res.json({ success: true, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
@@ -411,10 +331,6 @@ async function startServer() {
         await mongoClient.connect();
         console.log("✅ Database Engine Linked Successfully.");
         app.listen(PORT, () => console.log(`🚀 ITAM Unified Hub Active on port ${PORT}`));
-    } catch (err) {
-        console.error("❌ App initialization aborted:", err.message);
-        process.exit(1);
-    }
+    } catch (err) { process.exit(1); }
 }
-
 startServer();

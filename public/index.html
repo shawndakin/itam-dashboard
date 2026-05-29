@@ -23,8 +23,7 @@
         </div>
         <div class="text-right flex flex-col items-end">
             <div class="flex items-center space-x-3 mb-2">
-                <button onclick="openModal('import-modal')" class="px-3 py-1 rounded text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 transition-colors flex items-center shadow-md">
-                    <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                <button onclick="openModal('import-modal')" class="px-3 py-1 rounded text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 transition-colors shadow-md">
                     Import Tools
                 </button>
                 <span class="px-3 py-1 rounded text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" id="status-badge">Pipeline Active</span>
@@ -52,76 +51,57 @@
         <button id="tab-hardware" onclick="switchTab('hardware')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-cyan-400 bg-slate-700/80 shadow">Hardware</button>
         <button id="tab-users" onclick="switchTab('users')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Users</button>
         <button id="tab-apps" onclick="switchTab('apps')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Apps</button>
-        <button id="tab-vulnerabilities" onclick="switchTab('vulnerabilities')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white flex items-center justify-center"><svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg> Vulnerabilities</button>
+        <button id="tab-vulnerabilities" onclick="switchTab('vulnerabilities')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Vulnerabilities</button>
     </div>
 
     <div class="glass-card rounded-xl shadow-2xl overflow-hidden">
+        
+        <div id="bulk-action-bar" class="hidden bg-cyan-900/30 border-b border-cyan-800 p-3 flex justify-between items-center transition-all">
+            <span class="text-sm font-bold text-cyan-400" id="bulk-count">0 items selected</span>
+            <button id="bulk-action-btn" class="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded shadow transition-colors">
+                Update Compliance Framework
+            </button>
+        </div>
+
         <div class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
             <div class="relative w-full sm:w-80">
-                <input type="text" id="global-search" placeholder="Search data grid stream..." class="bg-slate-700 text-slate-200 text-sm rounded-md pl-3 pr-10 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all w-full" oninput="resetPaginationAndRefresh()">
-                <div class="absolute inset-y-0 right-0 pr-3 flex items-center pointer-events-none text-slate-400">
-                    <svg class="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
-                </div>
+                <input type="text" id="global-search" placeholder="Search data grid stream..." class="bg-slate-700 text-slate-200 text-sm rounded-md pl-3 pr-10 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 w-full" oninput="resetPaginationAndRefresh()">
             </div>
 
             <div class="flex items-center space-x-4">
                 <div id="hardware-subfilters" class="flex items-center space-x-4">
                     <button onclick="openAddAssetModal()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-md shadow transition-colors flex items-center border border-cyan-500/50">
-                        <svg class="w-3.5 h-3.5 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"></path></svg>
                         New Device
                     </button>
-                    
                     <div class="flex items-center space-x-2">
-                        <label for="type-filter" class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
-                        <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
+                        <label class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
+                        <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600" onchange="resetPaginationAndRefresh()">
                             <option value="All">All Hardware</option>
                             <option value="Chromebook">Chromebooks</option>
                             <option value="Apple Device">Apple Devices</option>
-                            <option value="VoIP Phone">VoIP Phones</option>
-                            <option value="Conference Phone">Conference Phones</option>
-                            <option value="Access Point">Access Points</option>
                             <option value="Network Switch">Network Switches</option>
-                            <option value="Verkada Camera">Security Cameras</option>
-                        </select>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <label for="limit-filter" class="text-xs text-slate-400 uppercase font-semibold">Rows:</label>
-                        <select id="limit-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
-                            <option value="10">10</option>
-                            <option value="15" selected>15</option>
-                            <option value="25">25</option>
-                            <option value="50">50</option>
                         </select>
                     </div>
                 </div>
 
                 <div id="users-subfilters" class="items-center space-x-4" style="display: none;">
                     <div class="flex items-center space-x-2">
-                        <label for="role-filter" class="text-xs text-slate-400 uppercase font-semibold">Role:</label>
-                        <select id="role-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
-                            <option value="All">All Directory Roles</option>
-                            <option value="Staff">Staff Only</option>
-                            <option value="Student">Students Only</option>
-                        </select>
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <label for="mfa-filter" class="text-xs text-slate-400 uppercase font-semibold">MFA State:</label>
-                        <select id="mfa-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
-                            <option value="All">All Security States</option>
-                            <option value="Active">🟢 Enforced (Active)</option>
-                            <option value="Disabled">🔴 Vulnerable (Disabled)</option>
+                        <label class="text-xs text-slate-400 uppercase font-semibold">Role:</label>
+                        <select id="role-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600" onchange="resetPaginationAndRefresh()">
+                            <option value="All">All Roles</option>
+                            <option value="Staff">Staff</option>
+                            <option value="Student">Student</option>
                         </select>
                     </div>
                 </div>
 
                 <div id="vulnerabilities-subfilters" class="items-center space-x-4" style="display: none;">
                     <div class="flex items-center space-x-2">
-                        <label for="risk-filter" class="text-xs text-slate-400 uppercase font-semibold">Risk Level:</label>
-                        <select id="risk-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer focus:outline-none focus:ring-2 focus:ring-cyan-500 transition-all" onchange="resetPaginationAndRefresh()">
+                        <label class="text-xs text-slate-400 uppercase font-semibold">Risk:</label>
+                        <select id="risk-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600" onchange="resetPaginationAndRefresh()">
                             <option value="All">All Risks</option>
-                            <option value="Critical">🔴 Critical Threats Only</option>
-                            <option value="High">🟠 High Threats Only</option>
-                            <option value="Medium">🟡 Medium Threats Only</option>
+                            <option value="Critical">Critical Only</option>
+                            <option value="High">High Only</option>
                         </select>
                     </div>
                 </div>
@@ -132,10 +112,10 @@
             <table id="view-hardware" class="w-full text-left text-sm border-collapse tab-view">
                 <thead>
                     <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                        <th class="p-4 border-b border-slate-700 w-10"><input type="checkbox" id="hw-select-all" onchange="toggleSelectAll('hardware')" class="w-4 h-4 cursor-pointer"></th>
                         <th class="p-4 border-b border-slate-700">Device Name</th>
-                        <th class="p-4 border-b border-slate-700">Assigned Custodian</th>
+                        <th class="p-4 border-b border-slate-700">Asset Criticality Tier</th>
                         <th class="p-4 border-b border-slate-700">Device Type</th>
-                        <th class="p-4 border-b border-slate-700">Device Model</th>
                         <th class="p-4 border-b border-slate-700">Identifiers</th>
                         <th class="p-4 border-b border-slate-700">IP Address</th>
                         <th class="p-4 border-b border-slate-700">Security Posture</th>
@@ -147,12 +127,12 @@
             <table id="view-users" class="w-full text-left text-sm border-collapse tab-view hidden">
                 <thead>
                     <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
+                        <th class="p-4 border-b border-slate-700 w-10"><input type="checkbox" id="user-select-all" onchange="toggleSelectAll('users')" class="w-4 h-4 cursor-pointer"></th>
                         <th class="p-4 border-b border-slate-700">User Identity Email</th>
-                        <th class="p-4 border-b border-slate-700">Organizational Domain</th>
+                        <th class="p-4 border-b border-slate-700">Privilege Risk Score</th>
                         <th class="p-4 border-b border-slate-700">Role Status</th>
                         <th class="p-4 border-b border-slate-700">Google MFA state</th>
                         <th class="p-4 border-b border-slate-700">Connected Applications</th>
-                        <th class="p-4 border-b border-slate-700">Last Directory Sync</th>
                     </tr>
                 </thead>
                 <tbody id="table-users-body" class="divide-y divide-slate-700/40"></tbody>
@@ -163,9 +143,8 @@
                     <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
                         <th class="p-4 border-b border-slate-700">Application Name</th>
                         <th class="p-4 border-b border-slate-700">Publisher / Vendor</th>
-                        <th class="p-4 border-b border-slate-700">Classification Category</th>
-                        <th class="p-4 border-b border-slate-700">Assigned Footprint Volume</th>
-                        <th class="p-4 border-b border-slate-700">Last Telemetry Sync</th>
+                        <th class="p-4 border-b border-slate-700">Classification</th>
+                        <th class="p-4 border-b border-slate-700">Active Links</th>
                     </tr>
                 </thead>
                 <tbody id="table-apps-body" class="divide-y divide-slate-700/40"></tbody>
@@ -187,318 +166,118 @@
         <div class="p-4 bg-slate-800/40 border-t border-slate-700 flex justify-between items-center text-sm text-slate-400">
             <span id="pagination-info">Showing entries...</span>
             <div class="flex space-x-2">
-                <button id="prev-btn" onclick="changePage(-1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40 transition-colors font-medium">Previous</button>
-                <button id="next-btn" onclick="changePage(1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40 transition-colors font-medium">Next</button>
+                <button id="prev-btn" onclick="changePage(-1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40">Previous</button>
+                <button id="next-btn" onclick="changePage(1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40">Next</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bulk-hw-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('bulk-hw-modal')">
+        <div class="glass-card w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700">
+                <h3 class="text-xl font-bold text-cyan-400">Set Asset Criticality</h3>
+                <p class="text-xs text-slate-400 mt-1">Applying to <span id="bulk-hw-count">0</span> selected devices.</p>
+            </div>
+            <div class="p-6 space-y-4">
+                <select id="bulk-tier" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700">
+                    <option value="1">Tier 1 — Critical (High Business Impact)</option>
+                    <option value="2">Tier 2 — Essential (Moderate Impact)</option>
+                    <option value="3" selected>Tier 3 — Supporting (Low Impact)</option>
+                </select>
+                <button onclick="submitBulkHardware()" class="w-full py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg">Apply Framework</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bulk-user-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('bulk-user-modal')">
+        <div class="glass-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700">
+                <h3 class="text-xl font-bold text-cyan-400">Set Privilege & Access Framework</h3>
+                <p class="text-xs text-slate-400 mt-1">Applying to <span id="bulk-user-count">0</span> selected identities.</p>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">System Access Level</label>
+                    <select id="bulk-access" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700">
+                        <option value="1">Level 1: Administrator (Full Control)</option>
+                        <option value="2">Level 2: Power User (Operational Access)</option>
+                        <option value="3" selected>Level 3: Standard User (Baseline Access)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Data Classification</label>
+                    <select id="bulk-data" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700">
+                        <option value="1" selected>Level 1: CONFIDENTIAL (Highly Sensitive)</option>
+                        <option value="2">Level 2: CONTROLLED (Internal Use Only)</option>
+                        <option value="3">Level 3: PUBLIC (Unclassified)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Financial Authority</label>
+                    <select id="bulk-fin" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700">
+                        <option value="1">Level 1: Fiduciary (High-Value)</option>
+                        <option value="2">Level 2: Operational (Departmental)</option>
+                        <option value="3" selected>Level 3: None (Zero Authority)</option>
+                    </select>
+                </div>
+                <button onclick="submitBulkUser()" class="w-full py-2 mt-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg">Apply Framework</button>
             </div>
         </div>
     </div>
 
     <div id="add-asset-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('add-asset-modal')">
-        <div class="glass-card w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+        <div class="glass-card w-full max-w-lg rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform" onclick="event.stopPropagation()">
             <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
-                <div>
-                    <h3 class="text-xl font-bold text-cyan-400">Add Manual Asset</h3>
-                    <p class="text-xs text-slate-400 mt-1">Deploy an unmanaged device into inventory</p>
-                </div>
-                <button onclick="closeModal('add-asset-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
+                <h3 class="text-xl font-bold text-cyan-400">Add Manual Asset</h3>
+                <button onclick="closeModal('add-asset-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
             
             <form onsubmit="saveAsset(event)" class="p-6 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
                 <div class="grid grid-cols-2 gap-4">
                     <div class="col-span-2">
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Descriptive Name *</label>
-                        <input type="text" id="add-name" required placeholder="e.g. Breakroom Apple TV" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Descriptive Name *</label>
+                        <input type="text" id="add-name" required class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
                     </div>
-                    
                     <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">IP Address *</label>
-                        <input type="text" id="add-ip" required placeholder="10.x.x.x" class="w-full bg-slate-900/50 text-cyan-400 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">IP Address *</label>
+                        <input type="text" id="add-ip" required class="w-full bg-slate-900/50 text-cyan-400 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
                     </div>
-                    
                     <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">MAC Address</label>
-                        <input type="text" id="add-mac" placeholder="XX:XX:XX:XX:XX:XX" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">MAC Address</label>
+                        <input type="text" id="add-mac" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
                     </div>
-
                     <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Hardware Class *</label>
-                        <select id="add-type" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Hardware Class *</label>
+                        <select id="add-type" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500 cursor-pointer">
                             <option value="Unclassified">Select Type...</option>
-                            <option value="Chromebook">Chromebook</option>
-                            <option value="Apple Device">Apple Device</option>
-                            <option value="VoIP Phone">VoIP Phone</option>
-                            <option value="Conference Phone">Conference Phone</option>
-                            <option value="Access Point">Access Point</option>
-                            <option value="Network Switch">Network Switch</option>
-                            <option value="Verkada Camera">Security Camera</option>
                             <option value="Server">Server</option>
-                            <option value="Printer">Printer / Copier</option>
                             <option value="Other">Other</option>
                         </select>
                     </div>
                     
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Custodian Email</label>
-                        <input type="email" id="add-custodian" placeholder="user@nctschools.org" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    <div class="relative">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Custodian Email</label>
+                        <input type="text" id="add-custodian" autocomplete="off" onkeyup="searchCustodian(this.value)" placeholder="Search by name or email..." class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <ul id="custodian-autocomplete" class="absolute z-10 w-full bg-slate-800 border border-slate-700 rounded mt-1 hidden max-h-40 overflow-y-auto shadow-xl"></ul>
                     </div>
 
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Serial Number (S/N)</label>
-                        <input type="text" id="add-sn" placeholder="e.g. C02X..." class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
-                    </div>
-                    
-                    <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Product Model</label>
-                        <input type="text" id="add-model" placeholder="e.g. MacBook Air" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
-                    </div>
-                    
                     <div class="col-span-2">
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Operating System</label>
-                        <input type="text" id="add-os" placeholder="e.g. macOS 14.5" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Operating System</label>
+                        <input type="text" id="add-os" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
                     </div>
                 </div>
-
                 <div class="pt-4 flex justify-end space-x-3 border-t border-slate-700 mt-4">
-                    <button type="button" onclick="closeModal('add-asset-modal')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-medium transition-colors">Cancel</button>
-                    <button type="submit" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg transition-colors flex items-center">
-                        Save Asset
-                    </button>
+                    <button type="submit" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg">Save Asset</button>
                 </div>
             </form>
         </div>
     </div>
 
-    <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('detail-modal')">
-        <div class="glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
-            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
-                <div>
-                    <h3 id="modal-title" class="text-xl font-bold text-cyan-400">Device Specifications</h3>
-                    <p class="text-xs text-slate-400 mt-1">Global Unified Telemetry Document</p>
-                </div>
-                <button onclick="closeModal('detail-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            
-            <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
-                <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Network Context & State</h4>
-                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div><span class="block text-xs text-slate-500">Live Network Status</span><span id="modal-status" class="text-sm font-semibold">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Internal IP Address</span><span id="modal-ip" class="text-sm font-mono font-medium text-cyan-300">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Parent Access Point / Switch</span><span id="modal-parent" class="text-sm font-medium text-slate-200">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Network Sync Boundary</span><span id="modal-sync" class="text-sm text-slate-300">--</span></div>
-                    </div>
-                </div>
-                <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Hardware</h4>
-                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div><span class="block text-xs text-slate-500">Serial Number (S/N)</span><span id="modal-sn" class="text-sm font-mono text-slate-200 select-all">--</span></div>
-                        <div><span class="block text-xs text-slate-500">MAC Address</span><span id="modal-mac" class="text-sm font-mono text-slate-200 select-all">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Hardware Class</span><span id="modal-type" class="text-sm font-medium text-slate-200">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Product Model</span><span id="modal-model" class="text-sm text-slate-300">--</span></div>
-                        <div class="col-span-2"><span class="block text-xs text-slate-500">Operating System</span><span id="modal-os" class="text-sm text-slate-200 font-medium">--</span></div>
-                    </div>
-                </div>
-                <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Device Custodian</h4>
-                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div class="col-span-2"><span class="block text-xs text-slate-500">Assigned Identity / Extension</span><span id="modal-custodian" class="text-sm font-semibold text-emerald-400 transition-all">--</span></div>
-                        <div id="modal-extra-box-1" class="hidden"><span id="modal-extra-label-1" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-1" class="text-sm text-slate-200">--</span></div>
-                        <div id="modal-extra-box-2" class="hidden"><span id="modal-extra-label-2" class="block text-xs text-slate-500">--</span><span id="modal-extra-val-2" class="text-sm text-slate-200">--</span></div>
-                    </div>
-                </div>
-
-                <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Security Posture (Nessus)</h4>
-                    <div id="modal-vuln-loading" class="text-xs text-slate-500 italic mb-2">Querying vulnerability database...</div>
-                    <div id="modal-vuln-container" class="space-y-3 hidden max-h-48 overflow-y-auto pr-2 custom-scrollbar"></div>
-                    <div id="modal-vuln-empty" class="text-xs text-emerald-400 p-3 bg-emerald-500/10 rounded-xl border border-emerald-500/20 hidden items-center">
-                        <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                        No known vulnerabilities detected for this IP address.
-                    </div>
-                </div>
-            </div>
-            
-            <div class="p-4 bg-slate-800/40 border-t border-slate-700 flex justify-between items-center">
-                <button id="delete-device-btn" class="px-4 py-2 bg-red-900/40 hover:bg-red-800 text-red-400 border border-red-500/30 rounded-lg text-xs font-bold transition-colors hidden flex items-center">
-                    <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                    Delete Manual Asset
-                </button>
-                <div class="flex-grow"></div>
-                <button onclick="closeModal('detail-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Details</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="user-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('user-modal')">
-        <div class="glass-card w-full max-w-3xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
-            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
-                <div>
-                    <h3 id="user-modal-title" class="text-xl font-bold text-cyan-400">Directory Profile</h3>
-                    <p class="text-xs text-slate-400 mt-1">Google Workspace Account Telemetry</p>
-                </div>
-                <button onclick="closeModal('user-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            
-            <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
-                <div>
-                    <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Account Telemetry</h4>
-                    <div class="grid grid-cols-2 gap-4 bg-slate-900/40 p-4 rounded-xl border border-slate-800">
-                        <div><span class="block text-xs text-slate-500">Organizational Domain</span><span id="u-modal-domain" class="text-sm font-mono text-slate-200">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Security Stance (MFA)</span><span id="u-modal-mfa" class="text-sm font-semibold">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Last Directory Sync</span><span id="u-modal-sync" class="text-sm text-slate-300">--</span></div>
-                        <div><span class="block text-xs text-slate-500">Last Account Login / Reset</span><span id="u-modal-login" class="text-sm text-slate-300">--</span></div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Assigned Hardware Assets</h4>
-                        <div id="u-modal-devices-loading" class="text-xs text-slate-500 italic mb-2">Querying infrastructure...</div>
-                        <ul id="u-modal-devices-list" class="space-y-2"></ul>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-slate-700 pb-1">Connected Applications</h4>
-                        <div id="u-modal-apps-loading" class="text-xs text-slate-500 italic mb-2">Querying integrations...</div>
-                        <ul id="u-modal-apps-list" class="space-y-2"></ul>
-                    </div>
-                </div>
-            </div>
-            <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
-                <button onclick="closeModal('user-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Profile</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="app-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('app-modal')">
-        <div class="glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
-            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
-                <div>
-                    <h3 id="a-modal-name" class="text-xl font-bold text-emerald-400">Application Details</h3>
-                    <p id="a-modal-vendor" class="text-xs text-slate-400 mt-1">Software Telemetry</p>
-                </div>
-                <button onclick="closeModal('app-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            
-            <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
-                <div>
-                    <div class="flex justify-between items-center mb-3 border-b border-slate-700 pb-2">
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Authorized Users & OAuth Grants</h4>
-                        <select id="app-user-role-filter" class="bg-slate-700 text-slate-200 text-xs rounded px-2 py-1 border border-slate-600 focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer shadow-sm" onchange="renderAppUsers()">
-                            <option value="All">All Users</option>
-                            <option value="Staff">Staff Only</option>
-                            <option value="Student">Students Only</option>
-                        </select>
-                    </div>
-
-                    <div id="a-modal-users-loading" class="text-xs text-slate-500 italic mb-2">Querying workspace directory...</div>
-                    <ul id="a-modal-users-list" class="space-y-2"></ul>
-                </div>
-            </div>
-            <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
-                <button onclick="closeModal('app-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Details</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="vuln-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('vuln-modal')">
-        <div class="glass-card w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
-            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-start">
-                <div class="pr-6">
-                    <h3 id="v-modal-name" class="text-xl font-bold text-red-400">Threat Specification</h3>
-                    <p id="v-modal-cve" class="text-xs font-mono text-slate-400 mt-1">CVE ID</p>
-                </div>
-                <button onclick="closeModal('vuln-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5 flex-shrink-0">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            
-            <div class="p-6 space-y-6 max-h-[75vh] overflow-y-auto custom-scrollbar">
-                
-                <div class="flex flex-wrap gap-3">
-                    <div class="bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2">
-                        <span class="block text-[10px] text-slate-500 uppercase font-bold tracking-wider">Severity Level</span>
-                        <span id="v-modal-risk" class="text-sm font-bold mt-0.5 block">--</span>
-                    </div>
-                    <div class="bg-slate-900/50 border border-slate-700 rounded-lg px-4 py-2">
-                        <span class="block text-[10px] text-slate-500 uppercase font-bold tracking-wider">CVSS Base Score</span>
-                        <span id="v-modal-cvss" class="text-sm font-mono text-slate-300 font-bold mt-0.5 block">--</span>
-                    </div>
-                </div>
-
-                <div class="space-y-4 text-sm text-slate-300">
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Synopsis</h4>
-                        <p id="v-modal-synopsis" class="bg-slate-900/30 p-3 rounded border border-slate-800 leading-relaxed text-slate-300">--</p>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Detailed Description</h4>
-                        <p id="v-modal-desc" class="bg-slate-900/30 p-3 rounded border border-slate-800 leading-relaxed text-slate-400 text-xs">--</p>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-1">Remediation Solution</h4>
-                        <p id="v-modal-solution" class="bg-emerald-900/10 p-3 rounded border border-emerald-500/20 leading-relaxed text-emerald-400/90 text-xs font-semibold">--</p>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">See Also / References</h4>
-                        <div id="v-modal-links" class="flex flex-wrap">--</div>
-                    </div>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-slate-700">
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex justify-between">
-                            <span>Managed Hardware</span>
-                            <span id="v-modal-managed-count" class="bg-blue-500/20 text-blue-400 px-2 py-0.5 rounded text-[10px]">0 IPs</span>
-                        </h4>
-                        <ul id="v-modal-managed-list" class="space-y-2"></ul>
-                    </div>
-                    <div>
-                        <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex justify-between">
-                            <span>Rogue Devices / Unmanaged</span>
-                            <span id="v-modal-rogue-count" class="bg-orange-500/20 text-orange-400 px-2 py-0.5 rounded text-[10px]">0 IPs</span>
-                        </h4>
-                        <ul id="v-modal-rogue-list" class="space-y-2"></ul>
-                    </div>
-                </div>
-
-            </div>
-            <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
-                <button onclick="closeModal('vuln-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Dismiss Threat Details</button>
-            </div>
-        </div>
-    </div>
-
-    <div id="import-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('import-modal')">
-        <div class="glass-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
-            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
-                <div>
-                    <h3 class="text-xl font-bold text-cyan-400">Data Importer</h3>
-                    <p class="text-xs text-slate-400 mt-1">Upload external security metrics</p>
-                </div>
-                <button onclick="closeModal('import-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
-                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
-                </button>
-            </div>
-            
-            <div class="p-6 space-y-4">
-                <div>
-                    <label class="block text-sm font-medium text-slate-300 mb-2">Nessus Vulnerability Scan (.csv)</label>
-                    <input type="file" id="nessus-file" accept=".csv" class="block w-full text-sm text-slate-400 file:mr-4 file:py-2 file:px-4 file:rounded-md file:border-0 file:text-sm file:font-semibold file:bg-cyan-500/10 file:text-cyan-400 hover:file:bg-cyan-500/20 cursor-pointer border border-slate-700 rounded-md p-2 bg-slate-900/40">
-                </div>
-                <button onclick="uploadNessusData()" class="w-full py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded-md font-semibold transition-colors shadow-lg shadow-cyan-500/20 mb-2">Upload & Process</button>
-                <button onclick="purgeNessusData()" class="w-full py-2 bg-slate-800 hover:bg-red-900/40 text-red-400 border border-red-500/30 rounded-md text-xs font-semibold transition-colors">⚠️ Purge Old Security Data</button>
-                <div id="upload-status" class="text-xs text-center font-mono mt-3 text-slate-400">Awaiting file selection...</div>
-            </div>
-        </div>
-    </div>
+    <div id="detail-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('detail-modal')">...</div>
+    <div id="user-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('user-modal')">...</div>
+    <div id="app-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('app-modal')">...</div>
+    <div id="vuln-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('vuln-modal')">...</div>
+    <div id="import-modal" class="fixed inset-0 z-50 hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('import-modal')">...</div>
 
     <script src="/app.js"></script>
 </body>
