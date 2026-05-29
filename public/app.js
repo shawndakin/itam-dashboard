@@ -1,4 +1,5 @@
-let currentTab = 'hardware';
+// 👉 NEW: Defaulting to Executive tab
+let currentTab = 'executive';
 let currentPage = 1;
 let totalPages = 1;
 let activeHardwareCache = [];
@@ -18,15 +19,26 @@ function switchTab(targetTab) {
     
     document.getElementById('global-search').value = '';
 
+    const mainFilterBar = document.getElementById('main-filter-bar');
+    const paginationFooter = document.getElementById('pagination-footer');
+    
     const hwFilters = document.getElementById('hardware-subfilters');
     const userFilters = document.getElementById('users-subfilters');
     const vulnFilters = document.getElementById('vulnerabilities-subfilters');
 
-    hwFilters.style.display = currentTab === 'hardware' ? 'flex' : 'none';
-    userFilters.style.display = currentTab === 'users' ? 'flex' : 'none';
-    vulnFilters.style.display = currentTab === 'vulnerabilities' ? 'flex' : 'none';
+    // 👉 Hide regular filter bars if on the Executive dashboard
+    if (currentTab === 'executive') {
+        mainFilterBar.style.display = 'none';
+        paginationFooter.style.display = 'none';
+    } else {
+        mainFilterBar.style.display = 'flex';
+        paginationFooter.style.display = 'flex';
+        hwFilters.style.display = currentTab === 'hardware' ? 'flex' : 'none';
+        userFilters.style.display = currentTab === 'users' ? 'flex' : 'none';
+        vulnFilters.style.display = currentTab === 'vulnerabilities' ? 'flex' : 'none';
+    }
 
-    ['hardware', 'users', 'apps', 'vulnerabilities'].forEach(tab => {
+    ['executive', 'hardware', 'users', 'apps', 'vulnerabilities'].forEach(tab => {
         const btn = document.getElementById(`tab-${tab}`);
         const view = document.getElementById(`view-${tab}`);
         if (tab === targetTab) {
@@ -86,7 +98,6 @@ function updateBulkActionBar() {
     }
 }
 
-// 👉 NEW: Direct Edit Wrappers
 function openSingleHwEdit(id, currentTier) {
     selectedHardware = [id];
     document.getElementById('bulk-hw-count').innerText = "1";
@@ -117,7 +128,7 @@ async function submitBulkHardware() {
         if(document.getElementById('hw-select-all')) document.getElementById('hw-select-all').checked = false;
         
         runRefresh(); updateBulkActionBar();
-        if (idToRefresh) openDeviceModal(idToRefresh); // seamlessly refresh the detail modal
+        if (idToRefresh) openDeviceModal(idToRefresh);
     } catch(e) {}
 }
 
@@ -140,7 +151,7 @@ async function submitBulkUser() {
         if(document.getElementById('user-select-all')) document.getElementById('user-select-all').checked = false;
         
         runRefresh(); updateBulkActionBar();
-        if (idToRefresh) openUserModal(idToRefresh); // seamlessly refresh the detail modal
+        if (idToRefresh) openUserModal(idToRefresh); 
     } catch(e) {}
 }
 
@@ -180,7 +191,77 @@ async function runRefresh() {
         const limitFilterEl = document.getElementById('limit-filter');
         const limit = limitFilterEl ? limitFilterEl.value : 15; 
 
-        if (currentTab === 'hardware') {
+        // 👉 NEW: EXECUTIVE TAB RENDERING LOGIC
+        if (currentTab === 'executive') {
+            const res = await fetch('/api/v1/dashboard/executive');
+            const payload = await res.json();
+            
+            if (payload.success) {
+                const data = payload.data;
+                document.getElementById('exec-toxic-count').innerText = data.toxic_assets.length;
+                document.getElementById('exec-mfa-count').innerText = data.mfa_violations.length;
+                document.getElementById('exec-rogue-count').innerText = data.rogue_devices.length;
+
+                const toxicList = document.getElementById('exec-toxic-list');
+                if (data.toxic_assets.length === 0) {
+                    toxicList.innerHTML = '<li class="text-xs text-emerald-400 bg-emerald-900/10 border border-emerald-500/20 p-3 rounded-lg italic">No toxic combinations detected. Great job.</li>';
+                } else {
+                    toxicList.innerHTML = data.toxic_assets.map(a => {
+                        let crits = a.vulns.filter(v => v.risk === 'Critical').length;
+                        return `
+                        <li onclick="openDeviceModal('${a._id}')" class="p-3 bg-red-900/10 border border-red-500/20 rounded-lg cursor-pointer hover:bg-red-900/20 flex justify-between items-center group transition-colors">
+                            <div>
+                                <span class="block text-sm font-bold text-red-400">${a.descriptive_name || 'Unnamed Device'}</span>
+                                <span class="block text-xs text-slate-400 mt-1">Custodian Risk: ${a.user_risk_score} • IP: ${a.ip_address}</span>
+                            </div>
+                            <span class="px-2 py-1 bg-red-500/20 text-red-400 text-[10px] font-bold rounded animate-pulse">${crits} Critical Vulns</span>
+                        </li>`;
+                    }).join('');
+                }
+
+                const mfaList = document.getElementById('exec-mfa-list');
+                if (data.mfa_violations.length === 0) {
+                    mfaList.innerHTML = '<li class="text-xs text-emerald-400 bg-emerald-900/10 border border-emerald-500/20 p-3 rounded-lg italic">No high-privilege MFA violations detected.</li>';
+                } else {
+                    mfaList.innerHTML = data.mfa_violations.map(u => {
+                        let comp = u.compliance_framework || {};
+                        let sys = comp.system_access || 3;
+                        let fin = comp.financial_authority || 3;
+                        let riskStr = [];
+                        if (sys === 1) riskStr.push("Admin Access");
+                        if (fin === 1) riskStr.push("Fiduciary Auth");
+                        
+                        return `
+                        <li onclick="openUserModal('${u._id}')" class="p-3 bg-orange-900/10 border border-orange-500/20 rounded-lg cursor-pointer hover:bg-orange-900/20 flex justify-between items-center group transition-colors">
+                            <div>
+                                <span class="block text-sm font-bold text-orange-400">${u._id}</span>
+                                <span class="block text-[10px] text-slate-400 uppercase tracking-wider mt-1 font-bold">${riskStr.join(" + ")}</span>
+                            </div>
+                            <span class="px-2 py-1 bg-orange-500/20 text-orange-400 text-[10px] font-bold rounded">MFA Disabled</span>
+                        </li>`;
+                    }).join('');
+                }
+
+                const rogueList = document.getElementById('exec-rogue-list');
+                if (data.rogue_devices.length === 0) {
+                    rogueList.innerHTML = '<li class="text-xs text-emerald-400 bg-emerald-900/10 border border-emerald-500/20 p-3 rounded-lg italic">No unmanaged network devices detected.</li>';
+                } else {
+                    rogueList.innerHTML = data.rogue_devices.slice(0,10).map(r => {
+                        return `
+                        <li class="p-3 bg-yellow-900/10 border border-yellow-500/20 rounded-lg flex justify-between items-center group">
+                            <div>
+                                <span class="block text-sm font-mono font-bold text-yellow-400">${r._id}</span>
+                                <span class="block text-[10px] text-slate-400 uppercase tracking-wider mt-1">Carrying ${r.vulnCount} total vulnerabilities</span>
+                            </div>
+                            <button onclick="jumpToPromoteRogue('${r._id}')" class="px-2 py-1 bg-cyan-500/20 text-cyan-400 hover:bg-cyan-500/40 rounded text-[10px] border border-cyan-500/30 font-bold uppercase transition-colors opacity-0 group-hover:opacity-100 flex items-center">
+                                Promote to Managed <svg class="w-3 h-3 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+                            </button>
+                        </li>`;
+                    }).join('');
+                }
+            }
+        }
+        else if (currentTab === 'hardware') {
             let url = `/api/v1/assets?page=${currentPage}&limit=${limit}`;
             
             const typeFilter = document.getElementById('type-filter');
@@ -431,7 +512,6 @@ async function openDeviceModal(assetId) {
 
     document.getElementById('modal-title').innerText = asset.descriptive_name || 'Asset Specifications';
     
-    // 👉 ASSET CRITICALITY LOGIC
     let hwComp = asset.compliance_framework || {};
     let hwTier = hwComp.tier || 3;
     let hwTierBadge = hwTier === 1 ? `<span class="px-2 py-0.5 rounded text-xs font-bold bg-red-500/20 text-red-400 border border-red-500/30">Tier 1 Critical</span>`
@@ -469,7 +549,6 @@ async function openDeviceModal(assetId) {
         document.getElementById('modal-os').innerText += ` [Class: ${profile.role || 'User'}]`;
         custodianNode.innerHTML = `<span onclick="jumpToUser('${profile._id}')" class="text-sm font-semibold text-cyan-400 cursor-pointer hover:text-cyan-300 hover:underline transition-all flex items-center">${custodianLabel} <svg class="w-4 h-4 ml-1.5 opacity-80" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg></span>`;
         
-        // 👉 CUSTODIAN GRC PROFILE LOGIC
         let comp = profile.compliance_framework || {};
         let sys = comp.system_access || 3; 
         let dat = comp.data_classification || 1; 
@@ -574,7 +653,6 @@ async function openUserModal(userId) {
     else if (user.last_password_reset && user.last_password_reset !== 'Unknown') loginStr = `Reset on ${new Date(user.last_password_reset).toLocaleString()}`;
     document.getElementById('u-modal-login').innerText = loginStr;
 
-    // 👉 USER PRIVILEGE RISK LOGIC
     let comp = user.compliance_framework || {};
     let sys = comp.system_access || 3; 
     let dat = comp.data_classification || 1; 
@@ -610,7 +688,6 @@ async function openUserModal(userId) {
                     if (crits > 0) vulnBadge = `<span class="px-2 py-0.5 ml-2 text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30 rounded animate-pulse">${crits} Critical</span>`;
                 }
 
-                // 👉 DYNAMIC DEVICE TIER STYLING
                 let devComp = device.compliance_framework || {};
                 let dTier = devComp.tier || 3;
                 let tierClass = dTier === 1 ? 'bg-red-900/10 hover:bg-red-900/20 border-red-500/30' : 

@@ -33,29 +33,75 @@
     </header>
 
     <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-        <div class="glass-card rounded-xl p-5 shadow-xl">
-            <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Total Managed Inventory</h3>
-            <p class="text-4xl font-extrabold text-white mt-1" id="stat-total">--</p>
+        <div class="glass-card rounded-xl p-5 shadow-xl flex items-center justify-between">
+            <div>
+                <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Total Managed Inventory</h3>
+                <p class="text-4xl font-extrabold text-white mt-1" id="stat-total">--</p>
+            </div>
+            <svg class="w-10 h-10 text-slate-600" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 12h14M5 12a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2M5 12a2 2 0 00-2 2v4a2 2 0 002 2h14a2 2 0 002-2v-4a2 2 0 00-2-2m-2-4h.01M17 16h.01"></path></svg>
         </div>
-        <div class="glass-card rounded-xl p-5 shadow-xl">
-            <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Active Operational Status</h3>
-            <p class="text-4xl font-extrabold text-emerald-400 mt-1" id="stat-online">--</p>
+        <div class="glass-card rounded-xl p-5 shadow-xl flex items-center justify-between">
+            <div>
+                <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Active Operational Status</h3>
+                <p class="text-4xl font-extrabold text-emerald-400 mt-1" id="stat-online">--</p>
+            </div>
+            <svg class="w-10 h-10 text-emerald-900/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
         </div>
-        <div class="glass-card rounded-xl p-5 shadow-xl">
-            <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Directory Enrolled Users</h3>
-            <p class="text-4xl font-extrabold text-blue-400 mt-1" id="stat-users">--</p>
+        <div class="glass-card rounded-xl p-5 shadow-xl flex items-center justify-between">
+            <div>
+                <h3 class="text-slate-400 text-xs font-bold uppercase tracking-widest">Directory Enrolled Users</h3>
+                <p class="text-4xl font-extrabold text-blue-400 mt-1" id="stat-users">--</p>
+            </div>
+            <svg class="w-10 h-10 text-blue-900/50" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197M13 7a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
         </div>
     </div>
 
-    <div class="flex space-x-2 border-b border-slate-700 mb-6 bg-slate-800/20 p-1 rounded-xl max-w-2xl">
-        <button id="tab-hardware" onclick="switchTab('hardware')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-cyan-400 bg-slate-700/80 shadow">Hardware</button>
+    <div class="flex flex-wrap gap-2 border-b border-slate-700 mb-6 bg-slate-800/20 p-1 rounded-xl w-full max-w-3xl">
+        <button id="tab-executive" onclick="switchTab('executive')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-cyan-400 bg-slate-700/80 shadow">Dashboard</button>
+        <button id="tab-hardware" onclick="switchTab('hardware')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Hardware</button>
         <button id="tab-users" onclick="switchTab('users')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Users</button>
         <button id="tab-apps" onclick="switchTab('apps')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Apps</button>
         <button id="tab-vulnerabilities" onclick="switchTab('vulnerabilities')" class="flex-1 py-2 text-sm font-semibold rounded-lg transition-all text-slate-400 hover:text-white">Vulnerabilities</button>
     </div>
 
-    <div class="glass-card rounded-xl shadow-2xl overflow-hidden">
+    <div class="glass-card rounded-xl shadow-2xl overflow-hidden min-h-[500px]">
         
+        <div id="view-executive" class="tab-view w-full p-6 space-y-6">
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div class="bg-red-900/20 border border-red-500/30 rounded-xl p-5 shadow-xl flex flex-col items-center justify-center text-center">
+                    <h3 class="text-red-400 text-xs font-bold uppercase tracking-widest mb-1">Toxic Combinations</h3>
+                    <p class="text-5xl font-extrabold text-red-500" id="exec-toxic-count">--</p>
+                    <p class="text-[10px] uppercase font-bold text-slate-400 mt-2">Tier 1 Assets + High Risk Users + Critical Vulns</p>
+                </div>
+                <div class="bg-orange-900/20 border border-orange-500/30 rounded-xl p-5 shadow-xl flex flex-col items-center justify-center text-center">
+                    <h3 class="text-orange-400 text-xs font-bold uppercase tracking-widest mb-1">Identity Violations</h3>
+                    <p class="text-5xl font-extrabold text-orange-500" id="exec-mfa-count">--</p>
+                    <p class="text-[10px] uppercase font-bold text-slate-400 mt-2">Admins or Fiduciaries missing MFA enforcement</p>
+                </div>
+                <div class="bg-yellow-900/20 border border-yellow-500/30 rounded-xl p-5 shadow-xl flex flex-col items-center justify-center text-center">
+                    <h3 class="text-yellow-400 text-xs font-bold uppercase tracking-widest mb-1">Shadow IT & Rogues</h3>
+                    <p class="text-5xl font-extrabold text-yellow-500" id="exec-rogue-count">--</p>
+                    <p class="text-[10px] uppercase font-bold text-slate-400 mt-2">Unmanaged network IPs with known threats</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                <div class="bg-slate-900/40 border border-slate-800 rounded-xl p-5">
+                    <h4 class="text-sm font-bold text-red-400 mb-4 border-b border-slate-700 pb-2">Immediate Action Required: Toxic Assets</h4>
+                    <ul id="exec-toxic-list" class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar"></ul>
+                </div>
+                <div class="bg-slate-900/40 border border-slate-800 rounded-xl p-5">
+                    <h4 class="text-sm font-bold text-orange-400 mb-4 border-b border-slate-700 pb-2">Immediate Action Required: Identity Risks</h4>
+                    <ul id="exec-mfa-list" class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar"></ul>
+                </div>
+            </div>
+            
+            <div class="bg-slate-900/40 border border-slate-800 rounded-xl p-5 mt-6">
+                <h4 class="text-sm font-bold text-yellow-400 mb-4 border-b border-slate-700 pb-2">Shadow IT Watchlist (Top 10 Worst Offenders)</h4>
+                <ul id="exec-rogue-list" class="space-y-2 max-h-80 overflow-y-auto custom-scrollbar"></ul>
+            </div>
+        </div>
+
         <div id="bulk-action-bar" class="hidden bg-cyan-900/30 border-b border-cyan-800 p-3 flex justify-between items-center transition-all">
             <span class="text-sm font-bold text-cyan-400" id="bulk-count">0 items selected</span>
             <button id="bulk-action-btn" class="px-4 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold rounded shadow transition-colors">
@@ -63,7 +109,7 @@
             </button>
         </div>
 
-        <div class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0">
+        <div id="main-filter-bar" class="p-5 bg-slate-800/40 border-b border-slate-700 flex flex-col sm:flex-row justify-between items-start sm:items-center space-y-4 sm:space-y-0 hidden">
             <div class="relative w-full sm:w-80">
                 <input type="text" id="global-search" placeholder="Search data grid stream..." class="bg-slate-700 text-slate-200 text-sm rounded-md pl-3 pr-10 py-1.5 border border-slate-600 focus:outline-none focus:ring-2 focus:ring-cyan-500 w-full" oninput="resetPaginationAndRefresh()">
             </div>
@@ -143,7 +189,7 @@
         </div>
         
         <div class="overflow-x-auto">
-            <table id="view-hardware" class="w-full text-left text-sm border-collapse tab-view">
+            <table id="view-hardware" class="w-full text-left text-sm border-collapse tab-view hidden">
                 <thead>
                     <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
                         <th class="p-4 border-b border-slate-700 w-10"><input type="checkbox" id="hw-select-all" onchange="toggleSelectAll('hardware')" class="w-4 h-4 cursor-pointer rounded bg-slate-900 border-slate-700"></th>
@@ -198,7 +244,7 @@
             </table>
         </div>
 
-        <div class="p-4 bg-slate-800/40 border-t border-slate-700 flex justify-between items-center text-sm text-slate-400">
+        <div id="pagination-footer" class="p-4 bg-slate-800/40 border-t border-slate-700 flex justify-between items-center text-sm text-slate-400 hidden">
             <span id="pagination-info">Showing entries...</span>
             <div class="flex space-x-2">
                 <button id="prev-btn" onclick="changePage(-1)" class="px-4 py-1.5 bg-slate-700 hover:bg-slate-600 text-white rounded-md disabled:opacity-40">Previous</button>
@@ -282,6 +328,7 @@
                 <h3 class="text-xl font-bold text-cyan-400">Add Manual Asset</h3>
                 <button onclick="closeModal('add-asset-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5"><svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg></button>
             </div>
+            
             <form onsubmit="saveAsset(event)" class="p-6 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
                 <div class="grid grid-cols-2 gap-4">
                     <div class="col-span-2">
@@ -312,11 +359,13 @@
                             <option value="Other">Other</option>
                         </select>
                     </div>
+                    
                     <div class="relative">
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Custodian Email</label>
                         <input type="text" id="add-custodian" autocomplete="off" onkeyup="searchCustodian(this.value)" placeholder="Search by name or email..." class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                         <ul id="custodian-autocomplete" class="absolute z-10 w-full bg-slate-800 border border-slate-700 rounded mt-1 hidden max-h-40 overflow-y-auto shadow-xl"></ul>
                     </div>
+
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Serial Number</label>
                         <input type="text" id="add-sn" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
