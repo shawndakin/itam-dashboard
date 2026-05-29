@@ -32,6 +32,48 @@ app.get('/api/v1/dashboard/summary', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+// --- EXECUTIVE POSTURE DASHBOARD ---
+app.get('/api/v1/dashboard/executive', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+
+        // 1. Identity Violations (Admins or Fiduciaries without MFA)
+        const mfaViolations = await db.collection('users').find({
+            $or: [{ mfa_active: false }, { mfa_active: null }, { mfa_active: "Disabled" }],
+            $or: [ { "compliance_framework.system_access": 1 }, { "compliance_framework.financial_authority": 1 } ]
+        }).toArray();
+
+        // 2. Toxic Combinations (Tier 1 Asset + Risk Score >= 8 User + Critical Vuln)
+        const toxicPipeline = [
+            { $match: { "compliance_framework.tier": 1 } },
+            { $addFields: { normalized_lookup_emails: { $cond: { if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } }, then: [{ $toLower: "$asset_custodian" }], else: { $let: { vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } }, in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ] } } } } } },
+            { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "user" } },
+            { $unwind: "$user" },
+            { $addFields: {
+                user_sys: { $ifNull: ["$user.compliance_framework.system_access", 3] },
+                user_dat: { $ifNull: ["$user.compliance_framework.data_classification", 1] },
+                user_fin: { $ifNull: ["$user.compliance_framework.financial_authority", 3] }
+            }},
+            { $addFields: { user_risk_score: { $subtract: [12, { $add: ["$user_sys", "$user_dat", "$user_fin"] }] } } },
+            { $match: { user_risk_score: { $gte: 8 } } },
+            { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulns" } },
+            { $match: { "vulns.risk": "Critical" } }
+        ];
+        const toxicAssets = await db.collection('assets').aggregate(toxicPipeline).toArray();
+
+        // 3. Shadow IT / Rogues (IPs in Vulns not in Assets)
+        const roguePipeline = [
+            { $group: { _id: "$host_ip", vulnCount: { $sum: 1 }, criticals: { $sum: { $cond: [{ $eq: ["$risk", "Critical"] }, 1, 0] } } } },
+            { $lookup: { from: "assets", localField: "_id", foreignField: "ip_address", as: "asset" } },
+            { $match: { asset: { $size: 0 } } },
+            { $sort: { criticals: -1, vulnCount: -1 } }
+        ];
+        const rogueDevices = await db.collection('vulnerabilities').aggregate(roguePipeline).toArray();
+
+        res.json({ success: true, data: { mfa_violations: mfaViolations, toxic_assets: toxicAssets, rogue_devices: rogueDevices } });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
 app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, error: "No file was uploaded." });
     const results = [];
@@ -113,7 +155,7 @@ app.get('/api/v1/vulnerabilities/plugin/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 HARDWARE ASSETS (UPDATED FOR ROLE FILTERING) ---
+// --- HARDWARE ASSETS ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -135,7 +177,6 @@ app.get('/api/v1/assets', async (req, res) => {
             { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } }
         ];
 
-        // Apply Assignment Role Filter AFTER the directory join
         if (req.query.custodian_role && req.query.custodian_role !== 'All') {
             if (req.query.custodian_role === 'Unassigned') {
                 pipeline.push({ $match: { $or: [{ custodian_profile: { $exists: false } }, { "custodian_profile": null }] } });
@@ -146,7 +187,6 @@ app.get('/api/v1/assets', async (req, res) => {
 
         pipeline.push({ $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } });
 
-        // Calculate precise count for accurate pagination
         const countPipeline = [...pipeline, { $count: "total" }];
         const totalResult = await db.collection('assets').aggregate(countPipeline).toArray();
         const total = totalResult.length > 0 ? totalResult[0].total : 0;
@@ -204,11 +244,7 @@ app.put('/api/v1/assets/bulk-compliance', async (req, res) => {
         const db = mongoClient.db();
         const objectIds = []; const stringIds = [];
         ids.forEach(id => { if (ObjectId.isValid(id) && String(new ObjectId(id)) === id) objectIds.push(new ObjectId(id)); stringIds.push(id); });
-        
-        await db.collection('assets').updateMany(
-            { $or: [{ _id: { $in: objectIds } }, { _id: { $in: stringIds } }] },
-            { $set: { "compliance_framework.tier": parseInt(tier) } }
-        );
+        await db.collection('assets').updateMany( { $or: [{ _id: { $in: objectIds } }, { _id: { $in: stringIds } }] }, { $set: { "compliance_framework.tier": parseInt(tier) } });
         res.json({ success: true });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });

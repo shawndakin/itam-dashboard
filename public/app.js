@@ -1,4 +1,3 @@
-// 👉 NEW: Defaulting to Executive tab
 let currentTab = 'executive';
 let currentPage = 1;
 let totalPages = 1;
@@ -26,7 +25,6 @@ function switchTab(targetTab) {
     const userFilters = document.getElementById('users-subfilters');
     const vulnFilters = document.getElementById('vulnerabilities-subfilters');
 
-    // 👉 Hide regular filter bars if on the Executive dashboard
     if (currentTab === 'executive') {
         mainFilterBar.style.display = 'none';
         paginationFooter.style.display = 'none';
@@ -191,7 +189,6 @@ async function runRefresh() {
         const limitFilterEl = document.getElementById('limit-filter');
         const limit = limitFilterEl ? limitFilterEl.value : 15; 
 
-        // 👉 NEW: EXECUTIVE TAB RENDERING LOGIC
         if (currentTab === 'executive') {
             const res = await fetch('/api/v1/dashboard/executive');
             const payload = await res.json();
