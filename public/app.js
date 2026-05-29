@@ -6,7 +6,6 @@ let activeUsersCache = [];
 let activeAppsCache = []; 
 let currentAppUsersCache = [];
 
-// 👉 State Arrays for Bulk Checkboxes
 let selectedHardware = [];
 let selectedUsers = [];
 
@@ -44,7 +43,6 @@ function switchTab(targetTab) {
 function resetPaginationAndRefresh() { currentPage = 1; runRefresh(); }
 function changePage(dir) { if ((dir===-1 && currentPage>1) || (dir===1 && currentPage<totalPages)) { currentPage+=dir; runRefresh(); } }
 
-// --- 👉 CHECKBOX & BULK LOGIC ---
 function toggleSelectAll(type) {
     const isChecked = document.getElementById(`${type === 'hardware' ? 'hw' : 'user'}-select-all`).checked;
     const checkboxes = document.querySelectorAll(`.${type}-checkbox`);
@@ -119,7 +117,6 @@ async function submitBulkUser() {
     } catch(e) {}
 }
 
-// --- 👉 AUTOCOMPLETE CUSTODIAN PARSER ---
 async function searchCustodian(val) {
     const list = document.getElementById('custodian-autocomplete');
     if (val.length < 2) { list.classList.add('hidden'); return; }
@@ -138,7 +135,6 @@ function selectCustodian(email) {
     document.getElementById('custodian-autocomplete').classList.add('hidden');
 }
 
-// --- CORE REFRESH LOOP ---
 async function runRefresh() {
     try {
         document.getElementById('status-badge').innerText = "Pipeline Active";
@@ -154,7 +150,8 @@ async function runRefresh() {
         }
 
         const searchVal = document.getElementById('global-search').value;
-        const limit = document.getElementById('limit-filter').value;
+        const limitFilterEl = document.getElementById('limit-filter');
+        const limit = limitFilterEl ? limitFilterEl.value : 15; // Fallback just in case
 
         if (currentTab === 'hardware') {
             let url = `/api/v1/assets?page=${currentPage}&limit=${limit}`;
@@ -168,7 +165,7 @@ async function runRefresh() {
             if (payload.success && Array.isArray(payload.data)) {
                 activeHardwareCache = payload.data;
                 const tbody = document.getElementById('table-hardware-body');
-                tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="7" class="p-8 text-center text-slate-500">No matching assets found.</td></tr>` : '';
+                tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="8" class="p-8 text-center text-slate-500">No matching assets found.</td></tr>` : '';
                 
                 payload.data.forEach(item => {
                     let rawCustodian = String(item.asset_custodian || 'Unassigned');
@@ -188,7 +185,6 @@ async function runRefresh() {
                         else vulnHtml = `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Secure</span>`;
                     }
 
-                    // 👉 GRC Tier Logic
                     let comp = item.compliance_framework || {};
                     let tier = comp.tier || 3;
                     let tierBadge = tier === 1 ? `<span class="px-2 py-0.5 rounded text-[10px] font-bold bg-red-500/20 text-red-400 border border-red-500/30">Tier 1 Critical</span>`
@@ -198,10 +194,12 @@ async function runRefresh() {
                     let nameDisplay = item.descriptive_name || 'N/A';
                     if (item.source === 'manual') nameDisplay += ` <span title="Manually Entered Asset" class="ml-1 text-[10px] bg-slate-700 px-1 py-0.5 rounded border border-slate-600">✋</span>`;
 
+                    // 👉 RESTORED CUSTODIAN COLUMN HERE
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-700/40 border-l-2 border-transparent hover:border-cyan-400 transition-all duration-150 cursor-pointer" onclick="openDeviceModal('${item._id}')">
                             <td class="p-4 w-10" onclick="event.stopPropagation()"><input type="checkbox" class="hardware-checkbox w-4 h-4 rounded bg-slate-900 border-slate-700 cursor-pointer" value="${item._id}" onchange="toggleRow('hardware', '${item._id}')" ${selectedHardware.includes(item._id)?'checked':''}></td>
                             <td class="p-4 font-semibold text-slate-100 flex items-center">${nameDisplay}</td>
+                            <td class="p-4 text-emerald-400 text-sm font-medium">${custodian}</td>
                             <td class="p-4">${tierBadge}</td>
                             <td class="p-4 text-slate-300">${item.asset_type || 'Unclassified'}</td>
                             <td class="p-4 font-mono text-xs text-slate-400 leading-relaxed"><span class="text-slate-500">S/N:</span> ${displaySerial}<br><span class="text-slate-500">MAC:</span> ${item.mac_address || 'N/A'}</td>
@@ -214,9 +212,10 @@ async function runRefresh() {
         } 
         else if (currentTab === 'users') {
             const selectedRole = document.getElementById('role-filter').value;
-            const selectedMfa = document.getElementById('mfa-filter').value;
+            const mfaFilterEl = document.getElementById('mfa-filter');
+            const selectedMfa = mfaFilterEl ? mfaFilterEl.value : 'All'; // Fallback just in case
             
-            let url = `/api/v1/users?page=${currentPage}&limit=15&role=${selectedRole}&mfa=${selectedMfa}`;
+            let url = `/api/v1/users?page=${currentPage}&limit=${limit}&role=${selectedRole}&mfa=${selectedMfa}`;
             if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
             const res = await fetch(url);
@@ -227,11 +226,9 @@ async function runRefresh() {
                 tbody.innerHTML = payload.data.length === 0 ? `<tr><td colspan="6" class="p-8 text-center text-slate-500">No matching directory rows found.</td></tr>` : '';
                 
                 payload.data.forEach(user => {
-                    
-                    // 👉 GRC Privilege Risk Logic
                     let comp = user.compliance_framework || {};
                     let sys = comp.system_access || 3; 
-                    let dat = comp.data_classification || 1; // Default to Confidential (Level 1) per instructions
+                    let dat = comp.data_classification || 1; 
                     let fin = comp.financial_authority || 3;
                     let score = 12 - (sys + dat + fin);
                     
@@ -253,7 +250,7 @@ async function runRefresh() {
             }
         } 
         else if (currentTab === 'apps') {
-            let url = `/api/v1/apps?page=${currentPage}&limit=15`;
+            let url = `/api/v1/apps?page=${currentPage}&limit=${limit}`;
             if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
             const res = await fetch(url);
@@ -279,7 +276,7 @@ async function runRefresh() {
         }
         else if (currentTab === 'vulnerabilities') {
             const riskLevel = document.getElementById('risk-filter').value;
-            let url = `/api/v1/vulnerabilities/grouped?page=${currentPage}&limit=15&risk=${riskLevel}`;
+            let url = `/api/v1/vulnerabilities/grouped?page=${currentPage}&limit=${limit}&risk=${riskLevel}`;
             if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
             const res = await fetch(url);
@@ -332,7 +329,6 @@ function renderPaginationInfo(pagination) {
     document.getElementById('next-btn').disabled = currentPage >= totalPages || totalPages === 0;
 }
 
-// --- MODAL UTILITIES & RESTORED FUNCTIONS ---
 function jumpToUser(userId) { closeModal('detail-modal'); setTimeout(() => { openUserModal(userId); }, 250); }
 function jumpToUserFromApp(userId) { closeModal('app-modal'); setTimeout(() => { openUserModal(userId); }, 250); }
 function jumpToDeviceFromVuln(assetId) { closeModal('vuln-modal'); setTimeout(() => { openDeviceModal(assetId); }, 250); }
