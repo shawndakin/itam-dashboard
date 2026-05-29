@@ -205,30 +205,62 @@
                 </button>
             </div>
             
-            <form onsubmit="saveAsset(event)" class="p-6 space-y-4">
+            <form onsubmit="saveAsset(event)" class="p-6 space-y-4 max-h-[75vh] overflow-y-auto custom-scrollbar">
                 <div class="grid grid-cols-2 gap-4">
                     <div class="col-span-2">
                         <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Descriptive Name *</label>
                         <input type="text" id="add-name" required placeholder="e.g. Breakroom Apple TV" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
+                    
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">IP Address *</label>
                         <input type="text" id="add-ip" required placeholder="10.x.x.x" class="w-full bg-slate-900/50 text-cyan-400 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
+                    
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">MAC Address</label>
                         <input type="text" id="add-mac" placeholder="XX:XX:XX:XX:XX:XX" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
+
                     <div>
-                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Device Type</label>
-                        <input type="text" id="add-type" placeholder="e.g. Smart TV" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Hardware Class *</label>
+                        <select id="add-type" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                            <option value="Unclassified">Select Type...</option>
+                            <option value="Chromebook">Chromebook</option>
+                            <option value="Apple Device">Apple Device</option>
+                            <option value="VoIP Phone">VoIP Phone</option>
+                            <option value="Conference Phone">Conference Phone</option>
+                            <option value="Access Point">Access Point</option>
+                            <option value="Network Switch">Network Switch</option>
+                            <option value="Verkada Camera">Security Camera</option>
+                            <option value="Server">Server</option>
+                            <option value="Printer">Printer / Copier</option>
+                            <option value="Other">Other</option>
+                        </select>
                     </div>
+                    
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Custodian Email</label>
                         <input type="email" id="add-custodian" placeholder="user@nctschools.org" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Serial Number (S/N)</label>
+                        <input type="text" id="add-sn" placeholder="e.g. C02X..." class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Product Model</label>
+                        <input type="text" id="add-model" placeholder="e.g. MacBook Air" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
+                    
+                    <div class="col-span-2">
+                        <label class="block text-xs font-semibold text-slate-400 uppercase tracking-wider mb-1">Operating System</label>
+                        <input type="text" id="add-os" placeholder="e.g. macOS 14.5" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
+                    </div>
                 </div>
-                <div class="pt-4 flex justify-end space-x-3">
+
+                <div class="pt-4 flex justify-end space-x-3 border-t border-slate-700 mt-4">
                     <button type="button" onclick="closeModal('add-asset-modal')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-medium transition-colors">Cancel</button>
                     <button type="submit" class="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg transition-colors flex items-center">
                         Save Asset

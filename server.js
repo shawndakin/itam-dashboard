@@ -22,7 +22,6 @@ const mongoClient = new MongoClient(MONGO_URI);
 app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
 
-// --- ENDPOINT: DASHBOARD SUMMARY METRICS ---
 app.get('/api/v1/dashboard/summary', async (req, res) => {
     try {
         const db = mongoClient.db();
@@ -34,7 +33,6 @@ app.get('/api/v1/dashboard/summary', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: NESSUS WEB UPLOADER & PARSER ---
 app.post('/api/v1/upload/nessus', upload.single('nessus_csv'), async (req, res) => {
     if (!req.file) return res.status(400).json({ success: false, error: "No file was uploaded." });
 
@@ -146,7 +144,6 @@ app.get('/api/v1/vulnerabilities/plugin/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- ENDPOINT: TABS -> HARDWARE STREAM ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -193,7 +190,6 @@ app.get('/api/v1/assets', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 NEW: ADD A MANUAL HARDWARE ASSET ---
 app.post('/api/v1/assets', async (req, res) => {
     try {
         const db = mongoClient.db();
@@ -205,8 +201,9 @@ app.post('/api/v1/assets', async (req, res) => {
             serial_number: req.body.serial_number || '',
             mac_address: req.body.mac_address || '',
             ip_address: req.body.ip_address || '',
+            os: req.body.os || 'Unknown', // 👉 Added OS parsing here
             device_status: 'Online', 
-            source: 'manual', // 👉 CRUCIAL: Protects it from sync overrides and allows safe deletion
+            source: 'manual', 
             created_at: new Date()
         };
         const result = await db.collection('assets').insertOne(newAsset);
@@ -214,7 +211,6 @@ app.post('/api/v1/assets', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- 👉 NEW: DELETE A MANUAL HARDWARE ASSET ---
 app.delete('/api/v1/assets/:id', async (req, res) => {
     try {
         const db = mongoClient.db();
@@ -223,7 +219,6 @@ app.delete('/api/v1/assets/:id', async (req, res) => {
         let matchConditions = [{ _id: queryId }];
         if (ObjectId.isValid(queryId)) matchConditions.push({ _id: new ObjectId(queryId) });
 
-        // Verify it exists and is allowed to be deleted
         const asset = await db.collection('assets').findOne({ $or: matchConditions });
         if (!asset) return res.status(404).json({ success: false, error: 'Asset not found.' });
         

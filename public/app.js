@@ -41,8 +41,14 @@ function openAddAssetModal(prefillIp = '') {
     document.getElementById('add-name').value = '';
     document.getElementById('add-ip').value = prefillIp;
     document.getElementById('add-mac').value = '';
-    document.getElementById('add-type').value = '';
+    document.getElementById('add-type').value = 'Unclassified'; // 👉 Default Dropdown value
     document.getElementById('add-custodian').value = '';
+    
+    // 👉 Clear the new extra input fields
+    document.getElementById('add-sn').value = '';
+    document.getElementById('add-model').value = '';
+    document.getElementById('add-os').value = '';
+    
     openModal('add-asset-modal');
 }
 
@@ -59,7 +65,12 @@ async function saveAsset(event) {
         ip_address: document.getElementById('add-ip').value,
         mac_address: document.getElementById('add-mac').value,
         asset_type: document.getElementById('add-type').value,
-        asset_custodian: document.getElementById('add-custodian').value
+        asset_custodian: document.getElementById('add-custodian').value,
+        
+        // 👉 Grab the new extra input fields
+        serial_number: document.getElementById('add-sn').value,
+        model: document.getElementById('add-model').value,
+        os: document.getElementById('add-os').value
     };
 
     try {
@@ -407,7 +418,6 @@ async function openDeviceModal(assetId) {
         } else { box1.classList.add('hidden'); box2.classList.add('hidden'); }
     }
 
-    // 👉 NEW: Control Delete Button Visibility Based on Source
     const delBtn = document.getElementById('delete-device-btn');
     if (asset.source === 'manual') {
         delBtn.classList.remove('hidden');
@@ -731,7 +741,6 @@ async function openVulnDetailModal(pluginId) {
                 });
             }
 
-            // 👉 NEW: Updated Rogue Devices with Promote Action
             const rList = document.getElementById('v-modal-rogue-list');
             rList.innerHTML = '';
             if (rogue.length === 0) {
