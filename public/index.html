@@ -73,10 +73,21 @@
                     <button onclick="openAddAssetModal()" class="px-3 py-1.5 bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-semibold rounded-md shadow transition-colors flex items-center border border-cyan-500/50">
                         New Device
                     </button>
+
                     <div class="flex items-center space-x-2">
-                        <label class="text-xs text-slate-400 uppercase font-semibold">Filter:</label>
+                        <label class="text-xs text-slate-400 uppercase font-semibold">Assignment:</label>
+                        <select id="assignment-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600 cursor-pointer" onchange="resetPaginationAndRefresh()">
+                            <option value="All">All Statuses</option>
+                            <option value="Staff">Staff Assigned</option>
+                            <option value="Student">Student Assigned</option>
+                            <option value="Unassigned">Unassigned (Rogue)</option>
+                        </select>
+                    </div>
+
+                    <div class="flex items-center space-x-2">
+                        <label class="text-xs text-slate-400 uppercase font-semibold">Type:</label>
                         <select id="type-filter" class="bg-slate-700 text-slate-200 text-sm rounded-md px-3 py-1.5 border border-slate-600" onchange="resetPaginationAndRefresh()">
-                            <option value="All">All Hardware</option>
+                            <option value="All">All Types</option>
                             <option value="Chromebook">Chromebooks</option>
                             <option value="Apple Device">Apple Devices</option>
                             <option value="VoIP Phone">VoIP Phones</option>
@@ -139,7 +150,8 @@
                     <tr class="bg-slate-800/80 text-slate-400 text-xs uppercase tracking-wider font-semibold">
                         <th class="p-4 border-b border-slate-700 w-10"><input type="checkbox" id="hw-select-all" onchange="toggleSelectAll('hardware')" class="w-4 h-4 cursor-pointer rounded bg-slate-900 border-slate-700"></th>
                         <th class="p-4 border-b border-slate-700">Device Name</th>
-                        <th class="p-4 border-b border-slate-700">Assigned Custodian</th> <th class="p-4 border-b border-slate-700">Asset Criticality Tier</th>
+                        <th class="p-4 border-b border-slate-700">Assigned Custodian</th>
+                        <th class="p-4 border-b border-slate-700">Asset Criticality Tier</th>
                         <th class="p-4 border-b border-slate-700">Device Type</th>
                         <th class="p-4 border-b border-slate-700">Identifiers</th>
                         <th class="p-4 border-b border-slate-700">IP Address</th>
@@ -261,19 +273,19 @@
                 <div class="grid grid-cols-2 gap-4">
                     <div class="col-span-2">
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Descriptive Name *</label>
-                        <input type="text" id="add-name" required class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <input type="text" id="add-name" required class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">IP Address *</label>
-                        <input type="text" id="add-ip" required class="w-full bg-slate-900/50 text-cyan-400 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <input type="text" id="add-ip" required class="w-full bg-slate-900/50 text-cyan-400 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">MAC Address</label>
-                        <input type="text" id="add-mac" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <input type="text" id="add-mac" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Hardware Class *</label>
-                        <select id="add-type" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500 cursor-pointer">
+                        <select id="add-type" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
                             <option value="Unclassified">Select Type...</option>
                             <option value="Chromebook">Chromebook</option>
                             <option value="Apple Device">Apple Device</option>
@@ -290,21 +302,21 @@
                     
                     <div class="relative">
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Custodian Email</label>
-                        <input type="text" id="add-custodian" autocomplete="off" onkeyup="searchCustodian(this.value)" placeholder="Search by name or email..." class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <input type="text" id="add-custodian" autocomplete="off" onkeyup="searchCustodian(this.value)" placeholder="Search by name or email..." class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                         <ul id="custodian-autocomplete" class="absolute z-10 w-full bg-slate-800 border border-slate-700 rounded mt-1 hidden max-h-40 overflow-y-auto shadow-xl"></ul>
                     </div>
 
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Serial Number</label>
-                        <input type="text" id="add-sn" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <input type="text" id="add-sn" class="w-full bg-slate-900/50 text-slate-200 font-mono text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
                     <div>
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Product Model</label>
-                        <input type="text" id="add-model" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <input type="text" id="add-model" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
                     <div class="col-span-2">
                         <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Operating System</label>
-                        <input type="text" id="add-os" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:border-cyan-500">
+                        <input type="text" id="add-os" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500">
                     </div>
                 </div>
                 <div class="pt-4 flex justify-end space-x-3 border-t border-slate-700 mt-4">

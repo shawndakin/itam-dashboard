@@ -151,12 +151,18 @@ async function runRefresh() {
 
         const searchVal = document.getElementById('global-search').value;
         const limitFilterEl = document.getElementById('limit-filter');
-        const limit = limitFilterEl ? limitFilterEl.value : 15; // Fallback just in case
+        const limit = limitFilterEl ? limitFilterEl.value : 15; 
 
         if (currentTab === 'hardware') {
             let url = `/api/v1/assets?page=${currentPage}&limit=${limit}`;
-            const type = document.getElementById('type-filter').value;
-            if (type !== 'All') url += `&asset_type=${encodeURIComponent(type)}`;
+            
+            const typeFilter = document.getElementById('type-filter');
+            if (typeFilter && typeFilter.value !== 'All') url += `&asset_type=${encodeURIComponent(typeFilter.value)}`;
+            
+            // 👉 NEW: Send the new Assignment Role logic to the backend
+            const assignFilter = document.getElementById('assignment-filter');
+            if (assignFilter && assignFilter.value !== 'All') url += `&custodian_role=${encodeURIComponent(assignFilter.value)}`;
+
             if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;
 
             const res = await fetch(url);
@@ -194,7 +200,6 @@ async function runRefresh() {
                     let nameDisplay = item.descriptive_name || 'N/A';
                     if (item.source === 'manual') nameDisplay += ` <span title="Manually Entered Asset" class="ml-1 text-[10px] bg-slate-700 px-1 py-0.5 rounded border border-slate-600">✋</span>`;
 
-                    // 👉 RESTORED CUSTODIAN COLUMN HERE
                     tbody.innerHTML += `
                         <tr class="hover:bg-slate-700/40 border-l-2 border-transparent hover:border-cyan-400 transition-all duration-150 cursor-pointer" onclick="openDeviceModal('${item._id}')">
                             <td class="p-4 w-10" onclick="event.stopPropagation()"><input type="checkbox" class="hardware-checkbox w-4 h-4 rounded bg-slate-900 border-slate-700 cursor-pointer" value="${item._id}" onchange="toggleRow('hardware', '${item._id}')" ${selectedHardware.includes(item._id)?'checked':''}></td>
@@ -213,7 +218,7 @@ async function runRefresh() {
         else if (currentTab === 'users') {
             const selectedRole = document.getElementById('role-filter').value;
             const mfaFilterEl = document.getElementById('mfa-filter');
-            const selectedMfa = mfaFilterEl ? mfaFilterEl.value : 'All'; // Fallback just in case
+            const selectedMfa = mfaFilterEl ? mfaFilterEl.value : 'All'; 
             
             let url = `/api/v1/users?page=${currentPage}&limit=${limit}&role=${selectedRole}&mfa=${selectedMfa}`;
             if (searchVal) url += `&search=${encodeURIComponent(searchVal.trim())}`;

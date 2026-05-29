@@ -113,7 +113,7 @@ app.get('/api/v1/vulnerabilities/plugin/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- HARDWARE ASSETS & COMPLIANCE ---
+// --- 👉 HARDWARE ASSETS (UPDATED FOR ROLE FILTERING) ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -121,7 +121,7 @@ app.get('/api/v1/assets', async (req, res) => {
         const skip = (page - 1) * (limit || 0);
 
         let matchStage = {};
-        if (req.query.asset_type) matchStage.asset_type = req.query.asset_type;
+        if (req.query.asset_type && req.query.asset_type !== 'All') matchStage.asset_type = req.query.asset_type;
         if (req.query.search) {
             const regex = new RegExp(req.query.search, 'i');
             matchStage.$or = [{ descriptive_name: regex }, { asset_custodian: regex }, { serial_number: regex }, { ip_address: regex }];
@@ -132,13 +132,28 @@ app.get('/api/v1/assets', async (req, res) => {
             { $match: matchStage },
             { $addFields: { normalized_lookup_emails: { $cond: { if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } }, then: [{ $toLower: "$asset_custodian" }], else: { $let: { vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } }, in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ] } } } } } },
             { $lookup: { from: "users", localField: "normalized_lookup_emails", foreignField: "_id", as: "custodian_profile" } },
-            { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } },
-            { $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } }
+            { $unwind: { path: "$custodian_profile", preserveNullAndEmptyArrays: true } }
         ];
+
+        // Apply Assignment Role Filter AFTER the directory join
+        if (req.query.custodian_role && req.query.custodian_role !== 'All') {
+            if (req.query.custodian_role === 'Unassigned') {
+                pipeline.push({ $match: { $or: [{ custodian_profile: { $exists: false } }, { "custodian_profile": null }] } });
+            } else {
+                pipeline.push({ $match: { "custodian_profile.role": req.query.custodian_role } });
+            }
+        }
+
+        pipeline.push({ $lookup: { from: "vulnerabilities", localField: "ip_address", foreignField: "host_ip", as: "vulnerabilities" } });
+
+        // Calculate precise count for accurate pagination
+        const countPipeline = [...pipeline, { $count: "total" }];
+        const totalResult = await db.collection('assets').aggregate(countPipeline).toArray();
+        const total = totalResult.length > 0 ? totalResult[0].total : 0;
 
         if (limit > 0) pipeline.push({ $skip: skip }, { $limit: limit });
         const data = await db.collection('assets').aggregate(pipeline).toArray();
-        const total = await db.collection('assets').countDocuments(matchStage);
+
         res.json({ success: true, pagination: { total, page, limit: limit || total, totalPages: limit > 0 ? Math.ceil(total / limit) : 1 }, data });
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
@@ -152,7 +167,7 @@ app.post('/api/v1/assets', async (req, res) => {
             serial_number: req.body.serial_number || '', mac_address: req.body.mac_address || '',
             ip_address: req.body.ip_address || '', os: req.body.os || 'Unknown',
             device_status: 'Online', source: 'manual', created_at: new Date(),
-            compliance_framework: { tier: 3 } // Default manual assets to Tier 3
+            compliance_framework: { tier: 3 }
         };
         const result = await db.collection('assets').insertOne(newAsset);
         res.json({ success: true, data: result });
@@ -183,7 +198,6 @@ app.get('/api/v1/assets/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// 👉 NEW: Bulk Update Hardware Compliance
 app.put('/api/v1/assets/bulk-compliance', async (req, res) => {
     try {
         const { ids, tier } = req.body;
@@ -221,7 +235,6 @@ app.get('/api/v1/users', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// 👉 NEW: User Autocomplete Search & Email Parser
 app.get('/api/v1/users/search', async (req, res) => {
     try {
         const q = req.query.q;
@@ -230,7 +243,6 @@ app.get('/api/v1/users/search', async (req, res) => {
         
         const results = users.map(u => {
             const email = u._id;
-            // Parse generic emails into Names (john.doe@org -> John Doe)
             const parts = email.split('@')[0].split(/[._-]/);
             const name = parts.map(p => p.charAt(0).toUpperCase() + p.slice(1)).join(' ');
             return { email, name };
@@ -239,7 +251,6 @@ app.get('/api/v1/users/search', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// 👉 NEW: Bulk Update User Compliance
 app.put('/api/v1/users/bulk-compliance', async (req, res) => {
     try {
         const { ids, system_access, data_classification, financial_authority } = req.body;
