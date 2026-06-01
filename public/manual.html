@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ITAM Operations Manual</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com?plugins=typography"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <style>
+        body { background-color: #0f172a; color: #f8fafc; }
+        .glass-card { background: rgba(30, 41, 59, 0.7); border: 1px solid #334155; backdrop-filter: blur(8px); }
+    </style>
+</head>
+<body class="min-h-screen p-6 font-sans flex justify-center pb-20">
+
+    <div class="glass-card w-full max-w-4xl rounded-2xl shadow-2xl p-10 mt-6">
+        <div class="flex justify-between items-center border-b border-slate-700 pb-6 mb-8">
+            <div>
+                <h1 class="text-3xl font-bold text-cyan-400">ITAM Enterprise Hub</h1>
+                <p class="text-slate-400 text-sm mt-1">Official Operations & Playbook Manual</p>
+            </div>
+            <button onclick="window.close()" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-medium transition-colors">
+                Close Manual
+            </button>
+        </div>
+
+        <article id="content" class="prose prose-invert prose-cyan max-w-none prose-headings:border-b prose-headings:border-slate-800 prose-headings:pb-2 prose-a:text-cyan-400">
+            <p class="text-slate-500 animate-pulse">Loading manual documentation...</p>
+        </article>
+    </div>
+
+    <script>
+        async function loadManual() {
+            try {
+                const response = await fetch('/docs/manual');
+                if (!response.ok) throw new Error("Could not load manual.");
+                const markdownText = await response.text();
+                document.getElementById('content').innerHTML = marked.parse(markdownText);
+            } catch (error) {
+                document.getElementById('content').innerHTML = '<p class="text-red-400">Error loading documentation. Ensure MANUAL.md exists in the root directory.</p>';
+            }
+        }
+        loadManual();
+    </script>
+</body>
+</html>

@@ -78,7 +78,8 @@ app.use((req, res, next) => {
     if (req.isAuthenticated()) return next();
     res.redirect('/auth/google');
 });
-
+// Serve the manual file to authorized users
+app.get('/docs/manual', (req, res) => res.sendFile(path.join(__dirname, 'MANUAL.md')));
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ==========================================
