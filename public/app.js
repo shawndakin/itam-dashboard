@@ -9,6 +9,27 @@ let currentAppUsersCache = [];
 let selectedHardware = [];
 let selectedUsers = [];
 
+// 👉 NEW: Information Descriptions
+const infoData = {
+    'toxic': { title: 'Toxic Combinations', desc: 'Identifies Tier 1 (Critical) Assets that are assigned to High-Risk Users (Privilege Risk Score 8+) and are currently carrying Critical vulnerabilities. These require immediate patching to prevent high-impact breaches.' },
+    'identity': { title: 'Identity Risks', desc: 'Identifies users holding Administrator (Level 1) or Fiduciary (Level 1) authority who currently have Multi-Factor Authentication (MFA) disabled. This represents a severe risk to organizational security.' },
+    'shadow': { title: 'Shadow IT Watchlist', desc: 'Identifies unmanaged IP addresses broadcasting on the network that have known vulnerabilities but are completely missing from your ITAM managed asset inventory.' },
+    'risk': { title: 'Privilege Risk Score', desc: 'Calculated using The Inversion Formula:<br><br><b>12 - (System Access + Data Class + Fin. Authority)</b><br><br>• <b class="text-red-400">8-9:</b> Critical Impact<br>• <b class="text-orange-400">5-7:</b> Elevated Impact<br>• <b class="text-emerald-400">3-4:</b> Baseline Impact' },
+    'sys': { title: 'System Access Level', desc: '• <b>Level 1: Administrator</b> (Full global control)<br>• <b>Level 2: Power User</b> (Advanced operational access)<br>• <b>Level 3: Standard User</b> (Baseline day-to-day access)' },
+    'data': { title: 'Data Classification', desc: '• <b>Level 1: CONFIDENTIAL</b> (Protected/Highly Sensitive PII, Financials)<br>• <b>Level 2: CONTROLLED</b> (Internal Use Only)<br>• <b>Level 3: PUBLIC</b> (Directory/Unclassified)' },
+    'fin': { title: 'Financial Authority', desc: '• <b>Level 1: Fiduciary</b> (Strategic/High-Value Authority)<br>• <b>Level 2: Operational</b> (Tactical/Departmental Authority)<br>• <b>Level 3: None</b> (Zero Financial Authority)' },
+    'telemetry': { title: 'Account Telemetry & Privilege Risk', desc: 'A consolidated view of the user\'s Google Workspace identity status, MFA enforcement, and their calculated Governance, Risk, and Compliance (GRC) privilege profile.' },
+    'tier': { title: 'Asset Criticality Tier', desc: 'Maps the potential business impact if the device is compromised:<br><br>• <b class="text-red-400">Tier 1: Critical</b> (High Business Impact)<br>• <b class="text-orange-400">Tier 2: Essential</b> (Moderate Impact)<br>• <b class="text-slate-400">Tier 3: Supporting</b> (Low Impact)' }
+};
+
+function showInfo(type) {
+    if(infoData[type]) {
+        document.getElementById('info-modal-title').innerHTML = infoData[type].title;
+        document.getElementById('info-modal-desc').innerHTML = infoData[type].desc;
+        openModal('info-modal');
+    }
+}
+
 function switchTab(targetTab) {
     currentTab = targetTab;
     currentPage = 1;

@@ -37,10 +37,12 @@ app.get('/api/v1/dashboard/executive', async (req, res) => {
     try {
         const db = mongoClient.db();
 
-        // 1. Identity Violations (Admins or Fiduciaries without MFA)
+        // 👉 FIXED: Wrapped the dual $or statements in an $and array to prevent JS object overwrite!
         const mfaViolations = await db.collection('users').find({
-            $or: [{ mfa_active: false }, { mfa_active: null }, { mfa_active: "Disabled" }],
-            $or: [ { "compliance_framework.system_access": 1 }, { "compliance_framework.financial_authority": 1 } ]
+            $and: [
+                { $or: [{ mfa_active: false }, { mfa_active: null }, { mfa_active: "Disabled" }, { mfa_active: { $exists: false } }] },
+                { $or: [ { "compliance_framework.system_access": 1 }, { "compliance_framework.financial_authority": 1 } ] }
+            ]
         }).toArray();
 
         // 2. Toxic Combinations (Tier 1 Asset + Risk Score >= 8 User + Critical Vuln)
