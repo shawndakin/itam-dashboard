@@ -12,8 +12,6 @@
         .custom-scrollbar::-webkit-scrollbar { width: 6px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
         .custom-scrollbar::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
-        
-        /* Toggle Switch CSS */
         .toggle-checkbox:checked { right: 0; border-color: #06b6d4; }
         .toggle-checkbox:checked + .toggle-label { background-color: #06b6d4; }
     </style>
@@ -27,6 +25,10 @@
         </div>
         <div class="text-right flex flex-col items-end">
             <div class="flex items-center space-x-3 mb-2">
+                <button onclick="openModal('help-modal')" class="px-3 py-1 rounded text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 transition-colors shadow-md flex items-center">
+                    <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+                    Help Guide
+                </button>
                 <button onclick="openModal('settings-modal')" class="px-3 py-1 rounded text-xs font-semibold bg-slate-700 hover:bg-slate-600 text-slate-200 border border-slate-600 transition-colors shadow-md flex items-center">
                     <svg class="w-3.5 h-3.5 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
                     Settings
@@ -281,6 +283,59 @@
         </div>
     </div>
 
+    <div id="help-modal" class="fixed inset-0 z-[70] hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('help-modal')">
+        <div class="glass-card w-full max-w-2xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 class="text-xl font-bold text-cyan-400">ITAM Hub Documentation</h3>
+                    <p class="text-xs text-slate-400 mt-1">Platform Guide & Operations Manual</p>
+                </div>
+                <button onclick="closeModal('help-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            
+            <div class="p-6 bg-slate-900/60 overflow-y-auto max-h-[70vh] custom-scrollbar text-sm text-slate-300 space-y-6">
+                
+                <div>
+                    <h4 class="font-bold text-slate-100 mb-2 border-b border-slate-700 pb-1">1. The Executive Dashboard</h4>
+                    <p class="mb-2 text-xs leading-relaxed">The default landing page is designed to highlight immediate, high-priority issues that require IT intervention.</p>
+                    <ul class="list-disc pl-5 space-y-1 text-xs">
+                        <li><strong>Toxic Combinations:</strong> Surfaces devices mapped as "Tier 1 Critical", assigned to users with high Privilege Risk (8+), that currently carry "Critical" Nessus vulnerabilities.</li>
+                        <li><strong>Identity Risks:</strong> Flags users mapped as Administrators or Fiduciaries who do not have Multi-Factor Authentication (MFA) enabled via Google Workspace.</li>
+                        <li><strong>Shadow IT:</strong> Cross-references IP addresses found in Nessus vulnerability scans against the internal Asset database to find unmanaged endpoints on the network.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-100 mb-2 border-b border-slate-700 pb-1">2. Governance, Risk, and Compliance (GRC)</h4>
+                    <p class="mb-2 text-xs leading-relaxed">You can modify a user or device's risk profile using the <strong>Bulk Actions</strong> bar. Check the box next to users/devices and click "Update Compliance Framework".</p>
+                    <p class="mb-2 text-xs leading-relaxed">User Privilege Risk is calculated mathematically: <code class="bg-slate-800 px-1 rounded text-cyan-400">12 - (System Access + Data Class + Fin. Authority)</code>. A lower resulting score represents baseline risk; a higher score (8+) represents critical privilege holding.</p>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-100 mb-2 border-b border-slate-700 pb-1">3. Automated Integrations (Settings)</h4>
+                    <p class="mb-2 text-xs leading-relaxed">The <strong>Settings</strong> menu controls background API syncing for Workspace, Jamf, GoTo, ExtremeIQ, and Verkada.</p>
+                    <ul class="list-disc pl-5 space-y-1 text-xs">
+                        <li>Enable/Disable scripts via the toggle.</li>
+                        <li>Set execution frequency (Hourly, Daily, Weekly). Schedules run against UTC time.</li>
+                        <li>Click <strong>Force Sync</strong> to run an immediate ad-hoc update. A red banner will appear if any script fails during its automated run.</li>
+                    </ul>
+                </div>
+
+                <div>
+                    <h4 class="font-bold text-slate-100 mb-2 border-b border-slate-700 pb-1">4. Importing Security Data</h4>
+                    <p class="mb-2 text-xs leading-relaxed">Click the <strong>Import Tools</strong> button to upload raw Nessus Vulnerability CSV files. The platform automatically maps CVSS scores, threat descriptions, and affected IPs to your known hardware inventory.</p>
+                </div>
+
+            </div>
+
+            <div class="p-4 bg-slate-800/80 border-t border-slate-700 text-right">
+                <button onclick="closeModal('help-modal')" class="px-5 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded-lg text-sm font-medium transition-colors">Close Guide</button>
+            </div>
+        </div>
+    </div>
+
     <div id="settings-modal" class="fixed inset-0 z-[60] hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('settings-modal')">
         <div class="glass-card w-full max-w-4xl rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
             <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
@@ -330,6 +385,75 @@
             </div>
             <div class="p-4 bg-slate-800/40 border-t border-slate-700 text-right">
                 <button onclick="closeModal('info-modal')" class="px-4 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-medium transition-colors">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="bulk-hw-modal" class="fixed inset-0 z-[60] hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('bulk-hw-modal')">
+        <div class="glass-card w-full max-w-sm rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 class="text-xl font-bold text-cyan-400">Set Asset Criticality</h3>
+                    <p class="text-xs text-slate-400 mt-1">Applying to <span id="bulk-hw-count">0</span> selected devices.</p>
+                </div>
+                <button onclick="closeModal('bulk-hw-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <select id="bulk-tier" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                    <option value="1">Tier 1 — Critical (High Business Impact)</option>
+                    <option value="2">Tier 2 — Essential (Moderate Impact)</option>
+                    <option value="3">Tier 3 — Supporting (Low Impact)</option>
+                </select>
+                <div class="flex space-x-3 pt-2">
+                    <button onclick="closeModal('bulk-hw-modal')" class="flex-1 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-medium transition-colors">Cancel</button>
+                    <button onclick="submitBulkHardware()" class="flex-1 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg transition-colors">Apply Framework</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div id="bulk-user-modal" class="fixed inset-0 z-[60] hidden modal-backdrop flex items-center justify-center p-4" onclick="closeModal('bulk-user-modal')">
+        <div class="glass-card w-full max-w-md rounded-2xl shadow-2xl overflow-hidden transform scale-95 transition-transform duration-150" onclick="event.stopPropagation()">
+            <div class="p-6 bg-slate-800/80 border-b border-slate-700 flex justify-between items-center">
+                <div>
+                    <h3 class="text-xl font-bold text-cyan-400">Set Privilege Profile</h3>
+                    <p class="text-xs text-slate-400 mt-1">Applying to <span id="bulk-user-count">0</span> selected identities.</p>
+                </div>
+                <button onclick="closeModal('bulk-user-modal')" class="text-slate-400 hover:text-white transition-colors bg-slate-700/50 hover:bg-slate-700 rounded-full p-1.5">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                </button>
+            </div>
+            <div class="p-6 space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">System Access Level</label>
+                    <select id="bulk-access" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                        <option value="1">Level 1: Administrator (Full Control)</option>
+                        <option value="2">Level 2: Power User (Operational Access)</option>
+                        <option value="3">Level 3: Standard User (Baseline Access)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Data Classification</label>
+                    <select id="bulk-data" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                        <option value="1">Level 1: CONFIDENTIAL (Highly Sensitive)</option>
+                        <option value="2">Level 2: CONTROLLED (Internal Use Only)</option>
+                        <option value="3">Level 3: PUBLIC (Unclassified)</option>
+                    </select>
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-400 uppercase mb-1">Financial Authority</label>
+                    <select id="bulk-fin" class="w-full bg-slate-900/50 text-slate-200 text-sm rounded px-3 py-2 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                        <option value="1">Level 1: Fiduciary (High-Value)</option>
+                        <option value="2">Level 2: Operational (Departmental)</option>
+                        <option value="3">Level 3: None (Zero Authority)</option>
+                    </select>
+                </div>
+                <div class="flex space-x-3 pt-2">
+                    <button onclick="closeModal('bulk-user-modal')" class="flex-1 py-2 bg-slate-700 hover:bg-slate-600 text-white rounded text-sm font-medium transition-colors">Cancel</button>
+                    <button onclick="submitBulkUser()" class="flex-1 py-2 bg-cyan-600 hover:bg-cyan-500 text-white rounded text-sm font-bold shadow-lg transition-colors">Apply Framework</button>
+                </div>
             </div>
         </div>
     </div>
