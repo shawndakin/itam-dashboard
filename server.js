@@ -28,7 +28,6 @@ app.use(express.json());
 // 👉 SECURITY & AUTHENTICATION BOUNCER
 // ==========================================
 
-// Trust the Render load balancers
 app.set('trust proxy', 1);
 
 app.use(session({
@@ -36,7 +35,7 @@ app.use(session({
     resave: true, 
     saveUninitialized: true,
     cookie: { 
-        maxAge: 24 * 60 * 60 * 1000 // 24 hour session
+        maxAge: 24 * 60 * 60 * 1000 
     }
 }));
 
@@ -50,19 +49,20 @@ passport.use(new GoogleStrategy({
     proxy: true 
   },
   function(accessToken, refreshToken, profile, cb) {
-      // 👉 FIXED: Grab email, force lowercase, and strip out any hidden white space
       const email = profile.emails && profile.emails[0] ? profile.emails[0].value.toLowerCase().trim() : '';
-      
-      // Console log so you can monitor logins in your Render Logs tab
       console.log(`✉️ Google Auth attempt from email: "${email}"`);
       
-      // 👉 FIXED: Explicitly check for staff and student subdomain structures
-      if (email.endsWith('@staff.nctschools.org') || email.endsWith('@student.nctschools.org') || email.endsWith('@nctschools.org')) {
-          console.log(`✅ Access granted for: "${email}"`);
+      // 👉 NEW: ENV Whitelist Check
+      // Pulls the comma-separated list from Render, converts to lowercase, and trims spaces
+      const authUsersString = process.env.AUTHORIZED_USERS || '';
+      const allowedEmails = authUsersString.split(',').map(e => e.trim().toLowerCase());
+      
+      if (allowedEmails.includes(email)) {
+          console.log(`✅ Access granted for authorized admin: "${email}"`);
           return cb(null, profile);
       } else {
-          console.log(`❌ Access denied (unauthorized domain) for: "${email}"`);
-          return cb(null, false, { message: 'Unauthorized domain. NCT Schools accounts only.' });
+          console.log(`❌ Access denied (not on the AUTHORIZED_USERS list) for: "${email}"`);
+          return cb(null, false, { message: 'Unauthorized. Not on the ITAM admin list.' });
       }
   }
 ));
@@ -76,7 +76,6 @@ app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'em
 app.get('/auth/google/callback', 
   passport.authenticate('google', { failureRedirect: '/unauthorized' }),
   (req, res) => { 
-      // Force the session to save to memory before redirecting to the dashboard
       req.session.save(() => {
           res.redirect('/');
       });
@@ -84,7 +83,7 @@ app.get('/auth/google/callback',
 );
 
 app.get('/unauthorized', (req, res) => {
-    res.status(403).send('<div style="font-family:sans-serif;text-align:center;padding:50px;"><h2>403 Forbidden</h2><p>You must use an @staff.nctschools.org Google Workspace account to access this tool.</p><br><a href="/auth/google" style="padding:10px 20px;background:#0ea5e9;color:white;text-decoration:none;border-radius:5px;">Try Again</a></div>');
+    res.status(403).send('<div style="font-family:sans-serif;text-align:center;padding:50px;"><h2>403 Forbidden</h2><p>You are not on the authorized administrator list for the ITAM Hub.</p><br><a href="/auth/google" style="padding:10px 20px;background:#0ea5e9;color:white;text-decoration:none;border-radius:5px;">Try Again</a></div>');
 });
 
 app.get('/logout', (req, res) => {
