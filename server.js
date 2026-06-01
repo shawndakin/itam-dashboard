@@ -10,6 +10,12 @@ const session = require('express-session');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 
+// 👉 NEW: Scheduling & Execution Dependencies
+const cron = require('node-cron');
+const { exec } = require('child_process');
+const util = require('util');
+const execPromise = util.promisify(exec);
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
@@ -25,7 +31,7 @@ const mongoClient = new MongoClient(MONGO_URI);
 app.use(express.json());
 
 // ==========================================
-// 👉 SECURITY & AUTHENTICATION BOUNCER
+// SECURITY & AUTHENTICATION BOUNCER
 // ==========================================
 
 app.set('trust proxy', 1);
@@ -50,18 +56,13 @@ passport.use(new GoogleStrategy({
   },
   function(accessToken, refreshToken, profile, cb) {
       const email = profile.emails && profile.emails[0] ? profile.emails[0].value.toLowerCase().trim() : '';
-      console.log(`✉️ Google Auth attempt from email: "${email}"`);
       
-      // 👉 NEW: ENV Whitelist Check
-      // Pulls the comma-separated list from Render, converts to lowercase, and trims spaces
       const authUsersString = process.env.AUTHORIZED_USERS || '';
       const allowedEmails = authUsersString.split(',').map(e => e.trim().toLowerCase());
       
       if (allowedEmails.includes(email)) {
-          console.log(`✅ Access granted for authorized admin: "${email}"`);
           return cb(null, profile);
       } else {
-          console.log(`❌ Access denied (not on the AUTHORIZED_USERS list) for: "${email}"`);
           return cb(null, false, { message: 'Unauthorized. Not on the ITAM admin list.' });
       }
   }
@@ -70,15 +71,12 @@ passport.use(new GoogleStrategy({
 passport.serializeUser((user, cb) => cb(null, user));
 passport.deserializeUser((obj, cb) => cb(null, obj));
 
-// Auth Routes
 app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
 
 app.get('/auth/google/callback', 
   passport.authenticate('google', { failureRedirect: '/unauthorized' }),
   (req, res) => { 
-      req.session.save(() => {
-          res.redirect('/');
-      });
+      req.session.save(() => { res.redirect('/'); });
   }
 );
 
@@ -90,20 +88,17 @@ app.get('/logout', (req, res) => {
     req.logout(() => { res.redirect('/auth/google'); });
 });
 
-// THE WALL: Protect everything below this line
 app.use((req, res, next) => {
     if (req.isAuthenticated()) return next();
     res.redirect('/auth/google');
 });
 
-// Serve frontend HTML/JS *only* if they passed the wall
 app.use(express.static(path.join(__dirname, 'public')));
 
 // ==========================================
-// END SECURITY BLOCK
+// CORE API ENDPOINTS
 // ==========================================
 
-// --- CORE DASHBOARD & IMPORT METRICS ---
 app.get('/api/v1/dashboard/summary', async (req, res) => {
     try {
         const db = mongoClient.db();
@@ -114,7 +109,6 @@ app.get('/api/v1/dashboard/summary', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- EXECUTIVE POSTURE DASHBOARD ---
 app.get('/api/v1/dashboard/executive', async (req, res) => {
     try {
         const db = mongoClient.db();
@@ -236,7 +230,6 @@ app.get('/api/v1/vulnerabilities/plugin/:id', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- HARDWARE ASSETS ---
 app.get('/api/v1/assets', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -330,7 +323,6 @@ app.put('/api/v1/assets/bulk-compliance', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- USERS & COMPLIANCE ---
 app.get('/api/v1/users', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -405,7 +397,6 @@ app.get('/api/v1/users/:id/devices', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-// --- APPS & SUB-RESOURCES ---
 app.get('/api/v1/apps', async (req, res) => {
     try {
         const page = parseInt(req.query.page) || 1;
@@ -454,6 +445,56 @@ app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
+
+// ==========================================
+// 👉 NEW: BACKGROUND AUTOMATION (NODE-CRON)
+// ==========================================
+
+// This acts as the Mutex Lock to prevent overlapping sync collisions
+let isSyncRunning = false;
+
+// Format: 'Minute Hour Day Month DayOfWeek'
+// Example: '0 2 * * *' = Run at 2:00 AM every single day
+cron.schedule('0 2 * * *', async () => {
+    if (isSyncRunning) {
+        console.warn('⚠️ CRON WARNING: A sync is already in progress. Skipping this trigger to prevent database collisions.');
+        return;
+    }
+
+    isSyncRunning = true;
+    console.log(`\n🚀 Starting Automated In-App Sync Pipeline at ${new Date().toLocaleString()}`);
+
+    // Priority Execution: The order of this array determines the priority. 
+    // It fully awaits (yields to) the first script before moving to the second.
+    const scripts = [
+        'sync-google-to-mongo.js',
+        'sync-goto-to-mongo.js',
+        'sync-jamf-to-mongo.js',
+        'sync-verkada-to-mongo.js',
+        'sync-xiq-to-mongo.js'
+    ];
+
+    for (const script of scripts) {
+        console.log(`⏳ Triggering: ${script}...`);
+        try {
+            // Check if the file exists before trying to execute it
+            if (fs.existsSync(path.join(__dirname, script))) {
+                const { stdout, stderr } = await execPromise(`node ${script}`);
+                if (stdout) console.log(`✅ SUCCESS (${script}): ${stdout.substring(0, 100)}...`);
+            } else {
+                console.log(`⚠️ SKIPPED: ${script} does not exist in the root directory yet.`);
+            }
+        } catch (error) {
+            console.error(`❌ FATAL ERROR (${script}): Pipeline execution failed!`);
+            console.error(error.message);
+        }
+    }
+
+    isSyncRunning = false;
+    console.log(`🏁 Sync Pipeline Completed at ${new Date().toLocaleString()}\n`);
+});
+
+// Start the server
 async function startServer() {
     try {
         await mongoClient.connect();
