@@ -10,7 +10,6 @@ const session = require('express-session');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
 
-// 👉 NEW: Scheduling & Execution Dependencies
 const cron = require('node-cron');
 const { exec } = require('child_process');
 const util = require('util');
@@ -27,7 +26,6 @@ if (!MONGO_URI) {
 }
 
 const mongoClient = new MongoClient(MONGO_URI);
-
 app.use(express.json());
 
 // ==========================================
@@ -40,9 +38,7 @@ app.use(session({
     secret: process.env.SESSION_SECRET || 'nct-fallback-secret-key-1029384756',
     resave: true, 
     saveUninitialized: true,
-    cookie: { 
-        maxAge: 24 * 60 * 60 * 1000 
-    }
+    cookie: { maxAge: 24 * 60 * 60 * 1000 }
 }));
 
 app.use(passport.initialize());
@@ -56,15 +52,11 @@ passport.use(new GoogleStrategy({
   },
   function(accessToken, refreshToken, profile, cb) {
       const email = profile.emails && profile.emails[0] ? profile.emails[0].value.toLowerCase().trim() : '';
-      
       const authUsersString = process.env.AUTHORIZED_USERS || '';
       const allowedEmails = authUsersString.split(',').map(e => e.trim().toLowerCase());
       
-      if (allowedEmails.includes(email)) {
-          return cb(null, profile);
-      } else {
-          return cb(null, false, { message: 'Unauthorized. Not on the ITAM admin list.' });
-      }
+      if (allowedEmails.includes(email)) return cb(null, profile);
+      else return cb(null, false, { message: 'Unauthorized. Not on the ITAM admin list.' });
   }
 ));
 
@@ -72,21 +64,15 @@ passport.serializeUser((user, cb) => cb(null, user));
 passport.deserializeUser((obj, cb) => cb(null, obj));
 
 app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
-
-app.get('/auth/google/callback', 
-  passport.authenticate('google', { failureRedirect: '/unauthorized' }),
-  (req, res) => { 
+app.get('/auth/google/callback', passport.authenticate('google', { failureRedirect: '/unauthorized' }), (req, res) => { 
       req.session.save(() => { res.redirect('/'); });
-  }
-);
+});
 
 app.get('/unauthorized', (req, res) => {
     res.status(403).send('<div style="font-family:sans-serif;text-align:center;padding:50px;"><h2>403 Forbidden</h2><p>You are not on the authorized administrator list for the ITAM Hub.</p><br><a href="/auth/google" style="padding:10px 20px;background:#0ea5e9;color:white;text-decoration:none;border-radius:5px;">Try Again</a></div>');
 });
 
-app.get('/logout', (req, res) => {
-    req.logout(() => { res.redirect('/auth/google'); });
-});
+app.get('/logout', (req, res) => { req.logout(() => { res.redirect('/auth/google'); }); });
 
 app.use((req, res, next) => {
     if (req.isAuthenticated()) return next();
@@ -94,6 +80,110 @@ app.use((req, res, next) => {
 });
 
 app.use(express.static(path.join(__dirname, 'public')));
+
+// ==========================================
+// 👉 NEW: DYNAMIC CRON & SYNC ENGINE
+// ==========================================
+
+const activeCronJobs = {};
+const activeLocks = {};
+
+const defaultSyncConfig = {
+    google: { name: "Google Workspace", filename: "sync-google-to-mongo.js", enabled: false, cron: "0 2 * * *", status: "Pending", last_run: null, error_msg: "" },
+    goto: { name: "GoTo Admin", filename: "sync-goto-to-mongo.js", enabled: false, cron: "0 2 * * *", status: "Pending", last_run: null, error_msg: "" },
+    jamf: { name: "Jamf Pro", filename: "sync-jamf-to-mongo.js", enabled: false, cron: "0 * * * *", status: "Pending", last_run: null, error_msg: "" },
+    verkada: { name: "Verkada Command", filename: "sync-verkada-to-mongo.js", enabled: false, cron: "0 * * * *", status: "Pending", last_run: null, error_msg: "" },
+    xiq: { name: "ExtremeIQ", filename: "sync-xiq-to-mongo.js", enabled: false, cron: "0 * * * *", status: "Pending", last_run: null, error_msg: "" }
+};
+
+async function initSettings() {
+    const db = mongoClient.db();
+    const existing = await db.collection('system_settings').findOne({ _id: 'sync_config' });
+    if (!existing) {
+        await db.collection('system_settings').insertOne({ _id: 'sync_config', scripts: defaultSyncConfig });
+    }
+    reloadCronJobs();
+}
+
+async function reloadCronJobs() {
+    const db = mongoClient.db();
+    const configDoc = await db.collection('system_settings').findOne({ _id: 'sync_config' });
+    if (!configDoc || !configDoc.scripts) return;
+
+    // Stop all running jobs
+    for (const key in activeCronJobs) { activeCronJobs[key].stop(); delete activeCronJobs[key]; }
+
+    // Start enabled jobs
+    for (const key in configDoc.scripts) {
+        const script = configDoc.scripts[key];
+        if (script.enabled && cron.validate(script.cron)) {
+            activeCronJobs[key] = cron.schedule(script.cron, () => executeSyncScript(key));
+            console.log(`⏱️ Scheduled ${script.name} to run on cron: ${script.cron}`);
+        }
+    }
+}
+
+async function executeSyncScript(scriptKey) {
+    if (activeLocks[scriptKey]) {
+        console.warn(`⚠️ Warning: ${scriptKey} is already running. Skipping overlap.`);
+        return;
+    }
+    activeLocks[scriptKey] = true;
+    const db = mongoClient.db();
+    
+    const configDoc = await db.collection('system_settings').findOne({ _id: 'sync_config' });
+    if (!configDoc || !configDoc.scripts[scriptKey]) { activeLocks[scriptKey] = false; return; }
+    
+    const scriptObj = configDoc.scripts[scriptKey];
+    
+    try {
+        await db.collection('system_settings').updateOne(
+            { _id: 'sync_config' }, 
+            { $set: { [`scripts.${scriptKey}.status`]: "Running", [`scripts.${scriptKey}.error_msg`]: "" } }
+        );
+
+        // Execute the script
+        const { stdout } = await execPromise(`node ${scriptObj.filename}`);
+        
+        await db.collection('system_settings').updateOne(
+            { _id: 'sync_config' }, 
+            { $set: { [`scripts.${scriptKey}.status`]: "Success", [`scripts.${scriptKey}.last_run`]: new Date(), [`scripts.${scriptKey}.error_msg`]: "" } }
+        );
+        console.log(`✅ Automated Sync Success: ${scriptObj.name}`);
+    } catch (err) {
+        await db.collection('system_settings').updateOne(
+            { _id: 'sync_config' }, 
+            { $set: { [`scripts.${scriptKey}.status`]: "Error", [`scripts.${scriptKey}.last_run`]: new Date(), [`scripts.${scriptKey}.error_msg`]: err.message.substring(0, 150) } }
+        );
+        console.error(`❌ Automated Sync Failed: ${scriptObj.name}`);
+    } finally {
+        activeLocks[scriptKey] = false;
+    }
+}
+
+// Settings Endpoints
+app.get('/api/v1/settings/sync', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        const config = await db.collection('system_settings').findOne({ _id: 'sync_config' });
+        res.json({ success: true, data: config ? config.scripts : {} });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+app.put('/api/v1/settings/sync', async (req, res) => {
+    try {
+        const db = mongoClient.db();
+        await db.collection('system_settings').updateOne({ _id: 'sync_config' }, { $set: { scripts: req.body } }, { upsert: true });
+        reloadCronJobs();
+        res.json({ success: true });
+    } catch (err) { res.status(500).json({ success: false, error: err.message }); }
+});
+
+app.post('/api/v1/settings/sync/force/:id', async (req, res) => {
+    // Non-blocking execution so the UI doesn't hang
+    executeSyncScript(req.params.id);
+    res.json({ success: true, message: 'Script started in background.' });
+});
 
 // ==========================================
 // CORE API ENDPOINTS
@@ -445,60 +535,11 @@ app.get('/api/v1/vulnerabilities/:ip', async (req, res) => {
     } catch (err) { res.status(500).json({ success: false, error: err.message }); }
 });
 
-
-// ==========================================
-// 👉 NEW: BACKGROUND AUTOMATION (NODE-CRON)
-// ==========================================
-
-// This acts as the Mutex Lock to prevent overlapping sync collisions
-let isSyncRunning = false;
-
-// Format: 'Minute Hour Day Month DayOfWeek'
-// Example: '0 2 * * *' = Run at 2:00 AM every single day
-cron.schedule('0 2 * * *', async () => {
-    if (isSyncRunning) {
-        console.warn('⚠️ CRON WARNING: A sync is already in progress. Skipping this trigger to prevent database collisions.');
-        return;
-    }
-
-    isSyncRunning = true;
-    console.log(`\n🚀 Starting Automated In-App Sync Pipeline at ${new Date().toLocaleString()}`);
-
-    // Priority Execution: The order of this array determines the priority. 
-    // It fully awaits (yields to) the first script before moving to the second.
-    const scripts = [
-        'sync-google-to-mongo.js',
-        'sync-goto-to-mongo.js',
-        'sync-jamf-to-mongo.js',
-        'sync-verkada-to-mongo.js',
-        'sync-xiq-to-mongo.js'
-    ];
-
-    for (const script of scripts) {
-        console.log(`⏳ Triggering: ${script}...`);
-        try {
-            // Check if the file exists before trying to execute it
-            if (fs.existsSync(path.join(__dirname, script))) {
-                const { stdout, stderr } = await execPromise(`node ${script}`);
-                if (stdout) console.log(`✅ SUCCESS (${script}): ${stdout.substring(0, 100)}...`);
-            } else {
-                console.log(`⚠️ SKIPPED: ${script} does not exist in the root directory yet.`);
-            }
-        } catch (error) {
-            console.error(`❌ FATAL ERROR (${script}): Pipeline execution failed!`);
-            console.error(error.message);
-        }
-    }
-
-    isSyncRunning = false;
-    console.log(`🏁 Sync Pipeline Completed at ${new Date().toLocaleString()}\n`);
-});
-
-// Start the server
 async function startServer() {
     try {
         await mongoClient.connect();
         console.log("✅ Database Engine Linked Successfully.");
+        await initSettings();
         app.listen(PORT, () => console.log(`🚀 ITAM Unified Hub Active on port ${PORT}`));
     } catch (err) { process.exit(1); }
 }

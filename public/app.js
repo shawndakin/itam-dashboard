@@ -5,11 +5,11 @@ let activeHardwareCache = [];
 let activeUsersCache = [];
 let activeAppsCache = []; 
 let currentAppUsersCache = [];
+let localSyncSettings = {};
 
 let selectedHardware = [];
 let selectedUsers = [];
 
-// 👉 NEW: Information Descriptions
 const infoData = {
     'toxic': { title: 'Toxic Combinations', desc: 'Identifies Tier 1 (Critical) Assets that are assigned to High-Risk Users (Privilege Risk Score 8+) and are currently carrying Critical vulnerabilities. These require immediate patching to prevent high-impact breaches.' },
     'identity': { title: 'Identity Risks', desc: 'Identifies users holding Administrator (Level 1) or Fiduciary (Level 1) authority who currently have Multi-Factor Authentication (MFA) disabled. This represents a severe risk to organizational security.' },
@@ -192,10 +192,113 @@ function selectCustodian(email) {
     document.getElementById('custodian-autocomplete').classList.add('hidden');
 }
 
+// 👉 NEW: Settings Sync Logic
+async function loadSyncSettings() {
+    try {
+        const res = await fetch('/api/v1/settings/sync');
+        const payload = await res.json();
+        if (payload.success) {
+            localSyncSettings = payload.data;
+            renderSyncSettings();
+            
+            // Check for Errors to display the global banner
+            let hasError = false;
+            let errorNames = [];
+            for(let key in localSyncSettings) {
+                if(localSyncSettings[key].status === 'Error') {
+                    hasError = true;
+                    errorNames.push(localSyncSettings[key].name);
+                }
+            }
+            const banner = document.getElementById('global-error-banner');
+            if(hasError) {
+                document.getElementById('global-error-text').innerText = `Failed integrations: ${errorNames.join(', ')}. Please check settings for details.`;
+                banner.classList.remove('hidden');
+            } else {
+                banner.classList.add('hidden');
+            }
+        }
+    } catch (e) {}
+}
+
+function renderSyncSettings() {
+    const container = document.getElementById('settings-scripts-container');
+    container.innerHTML = '';
+    
+    for (const key in localSyncSettings) {
+        const script = localSyncSettings[key];
+        
+        let statusHtml = '';
+        if (script.status === 'Running') {
+            statusHtml = `<span class="px-2 py-1 bg-blue-500/20 text-blue-400 text-[10px] font-bold rounded flex items-center w-max"><svg class="animate-spin -ml-1 mr-2 h-3 w-3 text-blue-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path></svg> Executing API Pull...</span>`;
+        } else if (script.status === 'Success') {
+            statusHtml = `<span class="px-2 py-1 bg-emerald-500/20 text-emerald-400 text-[10px] font-bold rounded flex items-center w-max"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg> Synchronized</span>`;
+        } else if (script.status === 'Error') {
+            statusHtml = `<span class="px-2 py-1 bg-red-500/20 text-red-400 text-[10px] font-bold rounded flex items-center w-max" title="${script.error_msg}"><svg class="w-3 h-3 mr-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg> Script Failure</span><span class="block text-[9px] text-red-400/70 mt-1 truncate max-w-[150px]" title="${script.error_msg}">${script.error_msg}</span>`;
+        } else {
+            statusHtml = `<span class="px-2 py-1 bg-slate-700 text-slate-400 text-[10px] font-bold rounded flex items-center w-max">Awaiting Execution</span>`;
+        }
+
+        const lastRunStr = script.last_run ? new Date(script.last_run).toLocaleString() : 'Never';
+
+        container.innerHTML += `
+            <div class="grid grid-cols-12 gap-4 items-center bg-slate-900/40 border border-slate-800 p-3 rounded-lg hover:border-slate-700 transition-colors">
+                <div class="col-span-3">
+                    <span class="block text-sm font-bold text-cyan-400">${script.name}</span>
+                    <span class="block text-[10px] text-slate-500 font-mono mt-0.5">${script.filename}</span>
+                </div>
+                <div class="col-span-2 flex justify-center">
+                    <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
+                        <input type="checkbox" id="toggle-${key}" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer" ${script.enabled ? 'checked' : ''} onchange="updateLocalSetting('${key}', 'enabled', this.checked)"/>
+                        <label for="toggle-${key}" class="toggle-label block overflow-hidden h-5 rounded-full bg-slate-700 cursor-pointer"></label>
+                    </div>
+                </div>
+                <div class="col-span-2">
+                    <input type="text" value="${script.cron}" onchange="updateLocalSetting('${key}', 'cron', this.value)" class="w-full bg-slate-900 text-slate-200 text-xs font-mono rounded px-2 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 text-center" placeholder="0 2 * * *">
+                </div>
+                <div class="col-span-3">
+                    ${statusHtml}
+                    <span class="block text-[9px] text-slate-500 mt-1 uppercase tracking-wider">Last: ${lastRunStr}</span>
+                </div>
+                <div class="col-span-2 text-right">
+                    <button onclick="forceSync('${key}')" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 border border-slate-600 text-white rounded text-[10px] font-bold uppercase tracking-wider transition-colors ${script.status === 'Running' ? 'opacity-50 cursor-not-allowed' : ''}" ${script.status === 'Running' ? 'disabled' : ''}>Force Sync</button>
+                </div>
+            </div>
+        `;
+    }
+}
+
+function updateLocalSetting(key, field, value) {
+    if(localSyncSettings[key]) localSyncSettings[key][field] = value;
+}
+
+async function saveSyncSettings() {
+    try {
+        await fetch('/api/v1/settings/sync', {
+            method: 'PUT', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(localSyncSettings)
+        });
+        closeModal('settings-modal');
+        loadSyncSettings(); 
+    } catch(e) { alert("Failed to save settings."); }
+}
+
+async function forceSync(key) {
+    if(!confirm(`Are you sure you want to manually trigger the ${localSyncSettings[key].name} integration script now?`)) return;
+    try {
+        await fetch(`/api/v1/settings/sync/force/${key}`, { method: 'POST' });
+        // The endpoint is non-blocking, so we reload immediately to see the "Running" spinner
+        setTimeout(() => { loadSyncSettings(); }, 500);
+    } catch(e) {}
+}
+
 async function runRefresh() {
     try {
         document.getElementById('status-badge').innerText = "Pipeline Active";
         document.getElementById('status-badge').className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
+
+        // 👉 Piggyback the settings load into the master refresh cycle
+        loadSyncSettings();
 
         const sumRes = await fetch('/api/v1/dashboard/summary');
         const summary = await sumRes.json();
