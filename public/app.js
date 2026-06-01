@@ -192,7 +192,48 @@ function selectCustodian(email) {
     document.getElementById('custodian-autocomplete').classList.add('hidden');
 }
 
-// 👉 NEW: Settings Sync Logic
+// 👉 NEW: Cron String Parser & UI Builder
+function parseCron(cronStr) {
+    const parts = cronStr.split(' ');
+    if (parts.length !== 5) return { freq: 'daily', min: '0', hr: '2', day: '0' }; 
+    const min = parts[0];
+    const hr = parts[1];
+    const day = parts[4];
+
+    if (hr === '*' && day === '*') return { freq: 'hourly', min, hr: '0', day: '0' };
+    if (hr !== '*' && day === '*') return { freq: 'daily', min, hr, day: '0' };
+    if (hr !== '*' && day !== '*') return { freq: 'weekly', min, hr, day };
+    
+    return { freq: 'daily', min: '0', hr: '2', day: '0' }; 
+}
+
+function updateCronUI(key) {
+    const freq = document.getElementById(`freq-${key}`).value;
+    const minSelect = document.getElementById(`min-${key}`);
+    const hrSelect = document.getElementById(`hr-${key}`);
+    const daySelect = document.getElementById(`day-${key}`);
+    
+    let hr = hrSelect.value;
+    let day = daySelect.value;
+    let min = minSelect.value;
+
+    if (freq === 'hourly') {
+        hrSelect.classList.add('hidden');
+        daySelect.classList.add('hidden');
+        hr = '*';
+        day = '*';
+    } else if (freq === 'daily') {
+        hrSelect.classList.remove('hidden');
+        daySelect.classList.add('hidden');
+        day = '*';
+    } else if (freq === 'weekly') {
+        hrSelect.classList.remove('hidden');
+        daySelect.classList.remove('hidden');
+    }
+
+    localSyncSettings[key].cron = `${min} ${hr} * * ${day}`;
+}
+
 async function loadSyncSettings() {
     try {
         const res = await fetch('/api/v1/settings/sync');
@@ -201,7 +242,6 @@ async function loadSyncSettings() {
             localSyncSettings = payload.data;
             renderSyncSettings();
             
-            // Check for Errors to display the global banner
             let hasError = false;
             let errorNames = [];
             for(let key in localSyncSettings) {
@@ -241,22 +281,67 @@ function renderSyncSettings() {
 
         const lastRunStr = script.last_run ? new Date(script.last_run).toLocaleString() : 'Never';
 
+        // 👉 NEW: Dynamic UI Parsing
+        const parsed = parseCron(script.cron);
+        
+        let minOptions = '';
+        for(let i=0; i<60; i++) { 
+            let val = i.toString();
+            minOptions += `<option value="${val}" ${parsed.min === val ? 'selected' : ''}>:${i.toString().padStart(2, '0')}</option>`;
+        }
+
+        let hrOptions = '';
+        for(let i=0; i<24; i++) {
+            let val = i.toString();
+            let display = i === 0 ? '12 AM' : i < 12 ? `${i} AM` : i === 12 ? '12 PM' : `${i-12} PM`;
+            hrOptions += `<option value="${val}" ${parsed.hr === val ? 'selected' : ''}>${display}</option>`;
+        }
+
+        const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+        let dayOptions = '';
+        days.forEach((d, i) => {
+            let val = i.toString();
+            dayOptions += `<option value="${val}" ${parsed.day === val ? 'selected' : ''}>${d}</option>`;
+        });
+
+        const hrHidden = parsed.freq === 'hourly' ? 'hidden' : '';
+        const dayHidden = parsed.freq !== 'weekly' ? 'hidden' : '';
+
+        const uiControls = `
+            <div class="flex space-x-1 w-full">
+                <select id="freq-${key}" onchange="updateCronUI('${key}')" class="bg-slate-900 text-slate-200 text-[10px] rounded px-1 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                    <option value="hourly" ${parsed.freq === 'hourly' ? 'selected' : ''}>Hourly</option>
+                    <option value="daily" ${parsed.freq === 'daily' ? 'selected' : ''}>Daily</option>
+                    <option value="weekly" ${parsed.freq === 'weekly' ? 'selected' : ''}>Weekly</option>
+                </select>
+                <select id="day-${key}" onchange="updateCronUI('${key}')" class="${dayHidden} bg-slate-900 text-slate-200 text-[10px] rounded px-1 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                    ${dayOptions}
+                </select>
+                <select id="hr-${key}" onchange="updateCronUI('${key}')" class="${hrHidden} bg-slate-900 text-slate-200 text-[10px] rounded px-1 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                    ${hrOptions}
+                </select>
+                <select id="min-${key}" onchange="updateCronUI('${key}')" class="bg-slate-900 text-slate-200 text-[10px] rounded px-1 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 cursor-pointer">
+                    ${minOptions}
+                </select>
+            </div>
+        `;
+
         container.innerHTML += `
             <div class="grid grid-cols-12 gap-4 items-center bg-slate-900/40 border border-slate-800 p-3 rounded-lg hover:border-slate-700 transition-colors">
                 <div class="col-span-3">
                     <span class="block text-sm font-bold text-cyan-400">${script.name}</span>
                     <span class="block text-[10px] text-slate-500 font-mono mt-0.5">${script.filename}</span>
                 </div>
-                <div class="col-span-2 flex justify-center">
-                    <div class="relative inline-block w-10 mr-2 align-middle select-none transition duration-200 ease-in">
-                        <input type="checkbox" id="toggle-${key}" class="toggle-checkbox absolute block w-5 h-5 rounded-full bg-white border-4 appearance-none cursor-pointer" ${script.enabled ? 'checked' : ''} onchange="updateLocalSetting('${key}', 'enabled', this.checked)"/>
-                        <label for="toggle-${key}" class="toggle-label block overflow-hidden h-5 rounded-full bg-slate-700 cursor-pointer"></label>
+                <div class="col-span-1 flex justify-center">
+                    <div class="relative inline-block w-8 mr-2 align-middle select-none transition duration-200 ease-in">
+                        <input type="checkbox" id="toggle-${key}" class="toggle-checkbox absolute block w-4 h-4 rounded-full bg-white border-4 appearance-none cursor-pointer" ${script.enabled ? 'checked' : ''} onchange="updateLocalSetting('${key}', 'enabled', this.checked)"/>
+                        <label for="toggle-${key}" class="toggle-label block overflow-hidden h-4 rounded-full bg-slate-700 cursor-pointer"></label>
                     </div>
                 </div>
-                <div class="col-span-2">
-                    <input type="text" value="${script.cron}" onchange="updateLocalSetting('${key}', 'cron', this.value)" class="w-full bg-slate-900 text-slate-200 text-xs font-mono rounded px-2 py-1 border border-slate-700 focus:outline-none focus:border-cyan-500 text-center" placeholder="0 2 * * *">
+                <div class="col-span-4 pl-2">
+                    ${uiControls}
                 </div>
-                <div class="col-span-3">
+                <div class="col-span-2">
                     ${statusHtml}
                     <span class="block text-[9px] text-slate-500 mt-1 uppercase tracking-wider">Last: ${lastRunStr}</span>
                 </div>
@@ -287,7 +372,6 @@ async function forceSync(key) {
     if(!confirm(`Are you sure you want to manually trigger the ${localSyncSettings[key].name} integration script now?`)) return;
     try {
         await fetch(`/api/v1/settings/sync/force/${key}`, { method: 'POST' });
-        // The endpoint is non-blocking, so we reload immediately to see the "Running" spinner
         setTimeout(() => { loadSyncSettings(); }, 500);
     } catch(e) {}
 }
@@ -297,7 +381,6 @@ async function runRefresh() {
         document.getElementById('status-badge').innerText = "Pipeline Active";
         document.getElementById('status-badge').className = "px-3 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20";
 
-        // 👉 Piggyback the settings load into the master refresh cycle
         loadSyncSettings();
 
         const sumRes = await fetch('/api/v1/dashboard/summary');
