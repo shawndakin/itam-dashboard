@@ -6,6 +6,11 @@ const multer = require('multer');
 const fs = require('fs');
 const csv = require('csv-parser');
 
+// 👉 NEW: Auth Dependencies
+const session = require('express-session');
+const passport = require('passport');
+const GoogleStrategy = require('passport-google-oauth20').Strategy;
+
 const app = express();
 const PORT = process.env.PORT || 3000;
 const MONGO_URI = process.env.MONGO_URI;
@@ -18,8 +23,72 @@ if (!MONGO_URI) {
 
 const mongoClient = new MongoClient(MONGO_URI);
 
-app.use(express.static(path.join(__dirname, 'public')));
 app.use(express.json());
+
+// ==========================================
+// 👉 NEW: SECURITY & AUTHENTICATION BOUNCER
+// ==========================================
+
+// Trust Render's proxy so secure cookies work
+app.set('trust proxy', 1);
+
+app.use(session({
+    secret: process.env.SESSION_SECRET || 'fallback-secret-key',
+    resave: false,
+    saveUninitialized: false,
+    cookie: { secure: process.env.NODE_ENV === 'production' } // Requires HTTPS in production
+}));
+
+app.use(passport.initialize());
+app.use(passport.session());
+
+passport.use(new GoogleStrategy({
+    clientID: process.env.GOOGLE_CLIENT_ID,
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET,
+    callbackURL: `${process.env.BASE_URL || 'http://localhost:3000'}/auth/google/callback`
+  },
+  function(accessToken, refreshToken, profile, cb) {
+      const email = profile.emails[0].value;
+      // 👉 DOMAIN LOCK: Reject any email that doesn't end in @nctschools.org
+      if (email.endsWith('@nctschools.org')) {
+          return cb(null, profile);
+      } else {
+          return cb(null, false, { message: 'Unauthorized domain. NCT Schools accounts only.' });
+      }
+  }
+));
+
+passport.serializeUser((user, cb) => cb(null, user));
+passport.deserializeUser((obj, cb) => cb(null, obj));
+
+// Auth Routes
+app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'email'] }));
+
+app.get('/auth/google/callback', 
+  passport.authenticate('google', { failureRedirect: '/unauthorized' }),
+  (req, res) => { res.redirect('/'); } // Success! Send them to the dashboard
+);
+
+app.get('/unauthorized', (req, res) => {
+    res.status(403).send('<h2>403 Forbidden</h2><p>You must use an @nctschools.org Google Workspace account to access this tool.</p><a href="/auth/google">Try Again</a>');
+});
+
+app.get('/logout', (req, res) => {
+    req.logout(() => { res.redirect('/auth/google'); });
+});
+
+// 👉 THE WALL: Protect everything below this line
+app.use((req, res, next) => {
+    if (req.isAuthenticated()) return next();
+    res.redirect('/auth/google');
+});
+
+// Serve frontend HTML/JS *only* if they passed the wall
+app.use(express.static(path.join(__dirname, 'public')));
+
+// ==========================================
+// END SECURITY BLOCK
+// ==========================================
 
 // --- CORE DASHBOARD & IMPORT METRICS ---
 app.get('/api/v1/dashboard/summary', async (req, res) => {
@@ -37,7 +106,6 @@ app.get('/api/v1/dashboard/executive', async (req, res) => {
     try {
         const db = mongoClient.db();
 
-        // 👉 FIXED: Wrapped the dual $or statements in an $and array to prevent JS object overwrite!
         const mfaViolations = await db.collection('users').find({
             $and: [
                 { $or: [{ mfa_active: false }, { mfa_active: null }, { mfa_active: "Disabled" }, { mfa_active: { $exists: false } }] },
@@ -45,7 +113,6 @@ app.get('/api/v1/dashboard/executive', async (req, res) => {
             ]
         }).toArray();
 
-        // 2. Toxic Combinations (Tier 1 Asset + Risk Score >= 8 User + Critical Vuln)
         const toxicPipeline = [
             { $match: { "compliance_framework.tier": 1 } },
             { $addFields: { normalized_lookup_emails: { $cond: { if: { $regexMatch: { input: { $ifNull: ["$asset_custodian", ""] }, regex: /@/ } }, then: [{ $toLower: "$asset_custodian" }], else: { $let: { vars: { dotted: { $replaceAll: { input: { $toLower: { $ifNull: ["$asset_custodian", ""] } }, find: " ", replacement: "." } } }, in: [ { $concat: ["$$dotted", "@staff.nctschools.org"] }, { $concat: ["$$dotted", "@student.nctschools.org"] } ] } } } } } },
@@ -63,7 +130,6 @@ app.get('/api/v1/dashboard/executive', async (req, res) => {
         ];
         const toxicAssets = await db.collection('assets').aggregate(toxicPipeline).toArray();
 
-        // 3. Shadow IT / Rogues (IPs in Vulns not in Assets)
         const roguePipeline = [
             { $group: { _id: "$host_ip", vulnCount: { $sum: 1 }, criticals: { $sum: { $cond: [{ $eq: ["$risk", "Critical"] }, 1, 0] } } } },
             { $lookup: { from: "assets", localField: "_id", foreignField: "ip_address", as: "asset" } },
