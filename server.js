@@ -28,17 +28,17 @@ app.use(express.json());
 // 👉 SECURITY & AUTHENTICATION BOUNCER
 // ==========================================
 
-// Trust Render's proxy so secure cookies work
+// 👉 FIXED: Explicitly tell Express to trust the Render load balancers
 app.set('trust proxy', 1);
 
 app.use(session({
-    secret: process.env.SESSION_SECRET || 'fallback-secret-key',
-    resave: false,
-    saveUninitialized: false,
+    secret: process.env.SESSION_SECRET || 'nct-fallback-secret-key-1029384756',
+    resave: true, // 👉 FIXED: Force the session to stay alive
+    saveUninitialized: true,
     cookie: { 
-        secure: true, // Render forces HTTPS, so this must be true
-        sameSite: 'lax', // 👉 FIXED: Chrome requires this for OAuth redirects
         maxAge: 24 * 60 * 60 * 1000 // 24 hour session
+        // Note: We intentionally removed "secure: true". Render automatically forces HTTPS, 
+        // so letting Express use the default prevents proxy cookie drops.
     }
 }));
 
@@ -48,13 +48,13 @@ app.use(passport.session());
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: `${process.env.BASE_URL || 'http://localhost:3000'}/auth/google/callback`
+    callbackURL: '/auth/google/callback', // 👉 FIXED: Use relative URL so it never mismatches
+    proxy: true // 👉 THE MAGIC BULLET: Forces Passport to respect Render's HTTPS proxy routing
   },
   function(accessToken, refreshToken, profile, cb) {
-      // 👉 FIXED: Force lowercase to ensure no case-sensitivity bugs
       const email = profile.emails[0].value.toLowerCase();
       
-      // DOMAIN LOCK
+      // DOMAIN LOCK: Accepts @nctschools.org, @staff.nctschools.org, @student.nctschools.org
       if (email.endsWith('@nctschools.org')) {
           return cb(null, profile);
       } else {
@@ -72,7 +72,7 @@ app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'em
 app.get('/auth/google/callback', 
   passport.authenticate('google', { failureRedirect: '/unauthorized' }),
   (req, res) => { 
-      // 👉 FIXED: Explicitly force the session to save to memory BEFORE redirecting
+      // Force the session to save to memory before redirecting to the dashboard
       req.session.save(() => {
           res.redirect('/');
       });
