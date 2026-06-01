@@ -6,7 +6,6 @@ const multer = require('multer');
 const fs = require('fs');
 const csv = require('csv-parser');
 
-// 👉 NEW: Auth Dependencies
 const session = require('express-session');
 const passport = require('passport');
 const GoogleStrategy = require('passport-google-oauth20').Strategy;
@@ -26,7 +25,7 @@ const mongoClient = new MongoClient(MONGO_URI);
 app.use(express.json());
 
 // ==========================================
-// 👉 NEW: SECURITY & AUTHENTICATION BOUNCER
+// 👉 SECURITY & AUTHENTICATION BOUNCER
 // ==========================================
 
 // Trust Render's proxy so secure cookies work
@@ -36,7 +35,11 @@ app.use(session({
     secret: process.env.SESSION_SECRET || 'fallback-secret-key',
     resave: false,
     saveUninitialized: false,
-    cookie: { secure: process.env.NODE_ENV === 'production' } // Requires HTTPS in production
+    cookie: { 
+        secure: true, // Render forces HTTPS, so this must be true
+        sameSite: 'lax', // 👉 FIXED: Chrome requires this for OAuth redirects
+        maxAge: 24 * 60 * 60 * 1000 // 24 hour session
+    }
 }));
 
 app.use(passport.initialize());
@@ -48,8 +51,10 @@ passport.use(new GoogleStrategy({
     callbackURL: `${process.env.BASE_URL || 'http://localhost:3000'}/auth/google/callback`
   },
   function(accessToken, refreshToken, profile, cb) {
-      const email = profile.emails[0].value;
-      // 👉 DOMAIN LOCK: Reject any email that doesn't end in @nctschools.org
+      // 👉 FIXED: Force lowercase to ensure no case-sensitivity bugs
+      const email = profile.emails[0].value.toLowerCase();
+      
+      // DOMAIN LOCK
       if (email.endsWith('@nctschools.org')) {
           return cb(null, profile);
       } else {
@@ -66,18 +71,23 @@ app.get('/auth/google', passport.authenticate('google', { scope: ['profile', 'em
 
 app.get('/auth/google/callback', 
   passport.authenticate('google', { failureRedirect: '/unauthorized' }),
-  (req, res) => { res.redirect('/'); } // Success! Send them to the dashboard
+  (req, res) => { 
+      // 👉 FIXED: Explicitly force the session to save to memory BEFORE redirecting
+      req.session.save(() => {
+          res.redirect('/');
+      });
+  }
 );
 
 app.get('/unauthorized', (req, res) => {
-    res.status(403).send('<h2>403 Forbidden</h2><p>You must use an @nctschools.org Google Workspace account to access this tool.</p><a href="/auth/google">Try Again</a>');
+    res.status(403).send('<div style="font-family:sans-serif;text-align:center;padding:50px;"><h2>403 Forbidden</h2><p>You must use an @nctschools.org Google Workspace account to access this tool.</p><br><a href="/auth/google" style="padding:10px 20px;background:#0ea5e9;color:white;text-decoration:none;border-radius:5px;">Try Again</a></div>');
 });
 
 app.get('/logout', (req, res) => {
     req.logout(() => { res.redirect('/auth/google'); });
 });
 
-// 👉 THE WALL: Protect everything below this line
+// THE WALL: Protect everything below this line
 app.use((req, res, next) => {
     if (req.isAuthenticated()) return next();
     res.redirect('/auth/google');
