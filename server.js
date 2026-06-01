@@ -28,17 +28,15 @@ app.use(express.json());
 // 👉 SECURITY & AUTHENTICATION BOUNCER
 // ==========================================
 
-// 👉 FIXED: Explicitly tell Express to trust the Render load balancers
+// Trust the Render load balancers
 app.set('trust proxy', 1);
 
 app.use(session({
     secret: process.env.SESSION_SECRET || 'nct-fallback-secret-key-1029384756',
-    resave: true, // 👉 FIXED: Force the session to stay alive
+    resave: true, 
     saveUninitialized: true,
     cookie: { 
         maxAge: 24 * 60 * 60 * 1000 // 24 hour session
-        // Note: We intentionally removed "secure: true". Render automatically forces HTTPS, 
-        // so letting Express use the default prevents proxy cookie drops.
     }
 }));
 
@@ -48,16 +46,22 @@ app.use(passport.session());
 passport.use(new GoogleStrategy({
     clientID: process.env.GOOGLE_CLIENT_ID,
     clientSecret: process.env.GOOGLE_CLIENT_SECRET,
-    callbackURL: '/auth/google/callback', // 👉 FIXED: Use relative URL so it never mismatches
-    proxy: true // 👉 THE MAGIC BULLET: Forces Passport to respect Render's HTTPS proxy routing
+    callbackURL: '/auth/google/callback', 
+    proxy: true 
   },
   function(accessToken, refreshToken, profile, cb) {
-      const email = profile.emails[0].value.toLowerCase();
+      // 👉 FIXED: Grab email, force lowercase, and strip out any hidden white space
+      const email = profile.emails && profile.emails[0] ? profile.emails[0].value.toLowerCase().trim() : '';
       
-      // DOMAIN LOCK: Accepts @nctschools.org, @staff.nctschools.org, @student.nctschools.org
-      if (email.endsWith('@nctschools.org')) {
+      // Console log so you can monitor logins in your Render Logs tab
+      console.log(`✉️ Google Auth attempt from email: "${email}"`);
+      
+      // 👉 FIXED: Explicitly check for staff and student subdomain structures
+      if (email.endsWith('@staff.nctschools.org') || email.endsWith('@student.nctschools.org') || email.endsWith('@nctschools.org')) {
+          console.log(`✅ Access granted for: "${email}"`);
           return cb(null, profile);
       } else {
+          console.log(`❌ Access denied (unauthorized domain) for: "${email}"`);
           return cb(null, false, { message: 'Unauthorized domain. NCT Schools accounts only.' });
       }
   }
@@ -80,7 +84,7 @@ app.get('/auth/google/callback',
 );
 
 app.get('/unauthorized', (req, res) => {
-    res.status(403).send('<div style="font-family:sans-serif;text-align:center;padding:50px;"><h2>403 Forbidden</h2><p>You must use an @nctschools.org Google Workspace account to access this tool.</p><br><a href="/auth/google" style="padding:10px 20px;background:#0ea5e9;color:white;text-decoration:none;border-radius:5px;">Try Again</a></div>');
+    res.status(403).send('<div style="font-family:sans-serif;text-align:center;padding:50px;"><h2>403 Forbidden</h2><p>You must use an @staff.nctschools.org Google Workspace account to access this tool.</p><br><a href="/auth/google" style="padding:10px 20px;background:#0ea5e9;color:white;text-decoration:none;border-radius:5px;">Try Again</a></div>');
 });
 
 app.get('/logout', (req, res) => {
